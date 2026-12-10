@@ -317,25 +317,24 @@ public class TomlConfigParserTests
         roundtripped.Routes.Single().Profile.ShouldBe(UsbExportProfile.CdcAcm);
     }
 
-    private static string UsbIpDocument(string routeExtras) =>
-        $"""
-            [[devices]]
-            name = "dut"
-            resource = "TCPIP0::127.0.0.1::5025::SOCKET"
-            timeout_ms = 3000
+    private static string UsbIpDocument(string routeExtras) => $"""
+        [[devices]]
+        name = "dut"
+        resource = "TCPIP0::127.0.0.1::5025::SOCKET"
+        timeout_ms = 3000
 
-            [[servers]]
-            name = "usb-srv"
-            type = "usbip"
-            bind = "127.0.0.1"
-            port = 3240
+        [[servers]]
+        name = "usb-srv"
+        type = "usbip"
+        bind = "127.0.0.1"
+        port = 3240
 
-            [[routes]]
-            server = "usb-srv"
-            endpoint = "1-1"
-            device = "dut"
-            {routeExtras}
-            """;
+        [[routes]]
+        server = "usb-srv"
+        endpoint = "1-1"
+        device = "dut"
+        {routeExtras}
+        """;
 
     private static ConfigDocument UsbIpConfig(UsbExportProfile profile)
     {
