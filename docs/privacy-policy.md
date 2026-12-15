@@ -5,7 +5,9 @@ analytics, no crash reporting, no update check and no account. This document
 describes what the tool stores on the user's own computer and what it sends,
 and to where.
 
-It applies to every ivi-cli release from the commit that adds this file. The
+This policy covers ivi-cli 0.5.0 and later, and the mock instrument container
+image built from the same source. It is published by the author of ivi-cli
+(ShortArrow) in the repository https://github.com/ShortArrow/ivi-cli. The
 person who installs and runs ivi-cli (the operator) controls all of the data
 below.
 
@@ -79,6 +81,13 @@ ivi-cli sends data only to endpoints the operator configures:
 
 Nothing is sent to the author.
 
+## Download sites
+
+ivi-cli is distributed through GitHub Releases, NuGet, the Arch User
+Repository and the GitHub Container Registry (the mock instrument image).
+Each of these sites may keep records of downloads under its own terms; those
+records do not reach the author.
+
 ## Removing data
 
 - Device aliases: `ivicli visa remove <name>`, or edit `config.toml`.
@@ -95,7 +104,16 @@ captures, and whether any of this data is subject to rules at their site.
 The configuration, logs, audit log and captures can contain network
 addresses, user names and instrument commands; treat them accordingly.
 
+## Contact
+
+Ask questions or report an error in this policy by opening an issue at
+https://github.com/ShortArrow/ivi-cli/issues. Report a security problem
+privately as described in
+[SECURITY.md](https://github.com/ShortArrow/ivi-cli/blob/main/SECURITY.md).
+
 ## Changes
+
+Effective date: 2026-12-15. Last updated: 2026-12-15.
 
 Changes to this policy are made in this file and are visible in its Git
 history.
