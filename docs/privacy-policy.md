@@ -1,0 +1,101 @@
+# Privacy Policy
+
+The author of ivi-cli receives no information from its users. ivi-cli has no
+analytics, no crash reporting, no update check and no account. This document
+describes what the tool stores on the user's own computer and what it sends,
+and to where.
+
+It applies to every ivi-cli release from the commit that adds this file. The
+person who installs and runs ivi-cli (the operator) controls all of the data
+below.
+
+## What is stored, and where
+
+All files live under one per-user folder. `%LOCALAPPDATA%` is the Windows
+default; the Linux default is shown in the third column. Each location can be
+moved with the environment variable in the last column.
+
+| Data | Windows | Linux | Override |
+| --- | --- | --- | --- |
+| Configuration (`config.toml`): device aliases and their VISA resource addresses (host names, IP addresses, serial ports), servers, routes, settings | `%LOCALAPPDATA%\ivi-cli\config.toml` | `$XDG_CONFIG_HOME/ivi-cli/config.toml` | `IVICLI_CONFIG` |
+| Current device (`session.json`) and mock scenarios (`scenarios/`) | next to `config.toml` | next to `config.toml` | follows `IVICLI_CONFIG` |
+| Management API tokens (`api-tokens.toml`): id, SHA-256 hash, label, creation time, last-use time, scopes, expiry | `%LOCALAPPDATA%\ivi-cli\auth\` | `$XDG_CONFIG_HOME/ivi-cli/auth/` | `IVICLI_AUTH_DIR` |
+| Audit log (`audit.ndjson`) | `%LOCALAPPDATA%\ivi-cli\audit\` | `$XDG_CONFIG_HOME/ivi-cli/audit/` | `IVICLI_AUDIT_DIR` or `[audit].path` |
+| Application logs (`ivi-cli-*.log`) | `%LOCALAPPDATA%\ivi-cli\logs\` | `$XDG_STATE_HOME/ivi-cli/logs/` | `IVICLI_LOG_DIR` or `--log-file` |
+| Background server process ids | `%LOCALAPPDATA%\ivi-cli\servers\` | `$XDG_STATE_HOME/ivi-cli/servers/` | `IVICLI_SERVER_STATE_DIR` |
+| Plugins the operator installs | `%LOCALAPPDATA%\ivi-cli\plugins\` | `$XDG_CONFIG_HOME/ivi-cli/plugins/` | `IVICLI_PLUGINS_DIR` |
+| Traffic capture (opt-in) | path given in `IVICLI_CAPTURE` | same | — |
+
+On macOS, logs go to `~/Library/Logs/ivi-cli/` and server process ids to
+`~/Library/Application Support/ivi-cli/servers/`; the other files follow the
+Linux column.
+
+### API tokens
+
+`ivicli api token create` prints the token once. Only its SHA-256 hash is
+written to disk; the token itself is not stored.
+
+### Audit log
+
+The audit log is on by default. It appends one JSON line per event:
+
+- authentication success or failure on the Management API, with the token
+  label or client certificate name;
+- Management API requests: method, path, status, caller, latency;
+- changes to configuration and mock scenarios, with the operating-system user
+  name of the person who made them (`cli/<user name>`);
+- gateway server start, stop, crash and certificate reload.
+
+The audit log is never rotated or trimmed by ivi-cli. Set
+`[audit] enabled = false` in `config.toml` to turn it off.
+
+### Application logs
+
+ivi-cli writes a JSON log file at Information level by default (`-v` and
+`-vv` raise it). Log lines can contain device names, VISA resource addresses
+and, in error messages, SCPI commands. A new file starts each day or at
+100 MB, and ivi-cli keeps the newest 30 files and deletes older ones.
+
+### Traffic capture
+
+Off by default. When the environment variable `IVICLI_CAPTURE` names a file,
+every instrument operation is appended to it: time, device, operation, the
+data written, the response read, success and latency. A relative path is
+placed in the log folder.
+
+## What is sent, and where
+
+ivi-cli sends data only to endpoints the operator configures:
+
+- **Instruments.** SCPI commands go to the instruments and gateways named in
+  the configuration or on the command line. Discovery commands probe the
+  local network for instruments.
+- **Management API and gateways.** When the operator starts a server, it
+  listens for clients on the address and port the operator chose.
+- **OpenTelemetry (opt-in).** Off by default. With `[telemetry] enabled =
+  true`, traces and metrics go to `[telemetry].otlp_endpoint`, or else to
+  `OTEL_EXPORTER_OTLP_ENDPOINT`, or else to `http://localhost:4317`. The
+  operator owns that collector and what it keeps.
+
+Nothing is sent to the author.
+
+## Removing data
+
+- Device aliases: `ivicli visa remove <name>`, or edit `config.toml`.
+- API tokens: `ivicli api token revoke <id>` deletes the entry.
+- Audit log, application logs and captures: delete the files.
+- Everything: delete the folders listed above. Uninstalling ivi-cli does not
+  remove them.
+
+## Operator responsibilities
+
+The operator decides which instruments, networks and collectors ivi-cli
+talks to, who can read the folders above, how long to keep the audit log and
+captures, and whether any of this data is subject to rules at their site.
+The configuration, logs, audit log and captures can contain network
+addresses, user names and instrument commands; treat them accordingly.
+
+## Changes
+
+Changes to this policy are made in this file and are visible in its Git
+history.
