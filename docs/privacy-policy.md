@@ -85,10 +85,11 @@ Nothing is sent to the author.
 
 ## Download sites
 
-ivi-cli is distributed through GitHub Releases, NuGet, the Arch User
-Repository and the GitHub Container Registry (the mock instrument image).
-Each of these sites may keep download records under its own policies. Those
-download records do not reach the author.
+ivi-cli can be downloaded from GitHub Releases, NuGet, the Arch User
+Repository and the GitHub Container Registry (the mock instrument image), and
+from any other package repository that lists it. Each of these sites may keep
+download records under its own policies. Those download records do not reach
+the author.
 
 ## Removing data
 
