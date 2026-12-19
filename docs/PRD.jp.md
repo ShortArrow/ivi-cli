@@ -140,6 +140,8 @@ ivicli
  └─ driver    # IVI driver management
 ```
 
+コマンドを付けずに `ivicli` を起動すると、最上位のヘルプを標準出力に出して終了コード 0 で終わる。存在しないコマンドは usage error で、0 以外で終わる。
+
 ---
 
 ## 6.2 VISA Operations

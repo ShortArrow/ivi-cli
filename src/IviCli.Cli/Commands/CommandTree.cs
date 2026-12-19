@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.CommandLine.Help;
 
 namespace IviCli.Cli.Commands;
 
@@ -12,7 +13,8 @@ public static class CommandTree
     /// <summary>
     /// Builds the root command with every subcommand attached. Dynamic
     /// completion is not bound here; <c>Program</c> binds it after this
-    /// returns.
+    /// returns. Run with no subcommand, the root prints its help and
+    /// exits 0.
     /// </summary>
     public static RootCommand Build(IServiceProvider services)
     {
@@ -34,7 +36,7 @@ public static class CommandTree
         visa.Subcommands.Add(VisaLintCommand.Build(services));
 
         var root = new RootCommand(
-            "ivi-cli: integrated CLI for managing, diagnosing, and operating VISA/IVI instruments."
+            "ivi-cli: integrated CLI for managing, diagnosing, and operating VISA/IVI instruments. Run with no command, it prints this help and exits 0."
         );
         GlobalLoggingOptions.AddTo(root);
         root.Subcommands.Add(visa);
@@ -46,6 +48,10 @@ public static class CommandTree
         root.Subcommands.Add(LogicalCommand.Build(services));
         root.Subcommands.Add(CompletionCommand.Build());
         root.Subcommands.Add(CompleteCommand.Build(root, services));
+        // A delegate, not a HelpAction instance: the parser lets a command
+        // whose action is a HelpAction ignore parse errors, so an unknown
+        // subcommand would exit 0.
+        root.SetAction(parseResult => new HelpAction().Invoke(parseResult));
         return root;
     }
 }

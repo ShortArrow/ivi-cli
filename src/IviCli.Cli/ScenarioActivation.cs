@@ -17,8 +17,9 @@ public static class ScenarioActivation
 {
     /// <summary>
     /// True when <paramref name="parseResult"/> resolves to a command that
-    /// can reach a backend. Help output, version output, and a command line
-    /// that failed to parse resolve to false — none of them opens a session,
+    /// can reach a backend. Help output, version output, the root command
+    /// run with no subcommand, and a command line that failed to parse
+    /// resolve to false — none of them opens a session,
     /// so none of them needs the scenario store read.
     /// </summary>
     public static bool IsNeededFor(ParseResult parseResult)
@@ -33,6 +34,11 @@ public static class ScenarioActivation
         // command that takes it, and only the real thing produces a
         // HelpAction.
         if (parseResult.Action is HelpAction)
+        {
+            return false;
+        }
+        // The root command on its own only prints help.
+        if (parseResult.CommandResult.Command is RootCommand)
         {
             return false;
         }
