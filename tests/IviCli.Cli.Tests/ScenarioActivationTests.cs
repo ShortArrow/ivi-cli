@@ -32,6 +32,7 @@ public sealed class ScenarioActivationTests
     // A group with no subcommand named prints its own help, so it belongs
     // here rather than with the commands that run.
     [InlineData("visa")]
+    [InlineData("")]
     public void An_invocation_that_only_prints_metadata_activates_nothing(string commandLine)
     {
         // Given / When / Then
