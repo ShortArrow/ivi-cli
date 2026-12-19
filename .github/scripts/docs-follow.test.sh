@@ -3,7 +3,8 @@
 # changes together; a feat, fix, perf or breaking change to src/ updates the
 # CHANGELOG; a change to the command reference or to a pinned output updates
 # the PRD and the CHANGELOG; a command added or removed updates the README;
-# a Docs-Unaffected trailer lifts every rule but the bilingual pairs.
+# a change to a file that decides what is stored or sent updates the privacy
+# policy; a Docs-Unaffected trailer lifts every rule but the bilingual pairs.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
@@ -49,6 +50,12 @@ expect() {
 }
 
 expect "docs only" pass "docs: Fix a typo" "docs/guides/x.md"
+expect "storage paths change without the privacy policy" fail "refactor: Move the log folder" "src/IviCli.Cli/Paths/IviPaths.cs"
+expect "telemetry default changes without the privacy policy" fail "refactor: Tidy defaults" "src/IviCli.Domain/Configuration/TelemetryConfig.cs"
+expect "storage paths change with the privacy policy" pass "refactor: Move the log folder" "src/IviCli.Cli/Paths/IviPaths.cs
+docs/privacy-policy.md"
+expect "privacy-relevant change lifted by Docs-Unaffected" pass "refactor: Rename a local" "src/IviCli.Cli/Paths/IviPaths.cs" \
+  "Docs-Unaffected: names only, no stored data moves"
 expect "refactor of src" pass "refactor: Rename a helper" "src/IviCli.Cli/A.cs"
 expect "fix without changelog" fail "fix: Escape a quote" "src/IviCli.Cli/A.cs"
 expect "fix with changelog" pass "fix: Escape a quote" "src/IviCli.Cli/A.cs
@@ -107,6 +114,24 @@ expect "trailer does not lift the pair rule" fail "docs: Edit PRD" "docs/PRD.md"
   "docs: Edit PRD
 
 Docs-Unaffected: wording only"
+
+# A renamed or moved source would silently stop guarding the privacy policy.
+root="$(cd "$here/../.." && pwd)"
+while read -r source; do
+  if [ ! -f "$root/$source" ]; then
+    echo "FAIL: privacy source $source does not exist; update privacy_sources in docs-follow.sh"
+    failures=$((failures + 1))
+  fi
+done < <(sed -n '/^readonly privacy_sources="/,/"$/p' "$here/docs-follow.sh" | sed 's/^readonly privacy_sources="//; s/"$//')
+
+# A file that writes to disk or exports telemetry must be in privacy_sources,
+# or a change to it would reach users without the privacy policy following.
+while read -r writer; do
+  if ! grep -qx -- "$writer" <(sed -n '/^readonly privacy_sources="/,/"$/p' "$here/docs-follow.sh" | sed 's/^readonly privacy_sources="//; s/"$//'); then
+    echo "FAIL: $writer writes files or exports telemetry; add it to privacy_sources in docs-follow.sh"
+    failures=$((failures + 1))
+  fi
+done < <(cd "$root" && grep -rlE 'WriteAllText|WriteAllBytes|AppendAllText|FileMode\.(Append|Create|OpenOrCreate)|File\.Create\(|WriteTo\.File|AddOtlpExporter' src --include='*.cs' | grep -v '/obj/' | sort)
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures case(s) failed"

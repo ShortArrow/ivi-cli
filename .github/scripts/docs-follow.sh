@@ -6,7 +6,9 @@
 #     alone;
 #   - docs/cli-reference.md changes, or a test's pinned output loses a line,
 #     without docs/PRD.md and docs/CHANGELOG.md changing;
-#   - a command is added or removed without README.md changing.
+#   - a command is added or removed without README.md changing;
+#   - a file that decides what ivi-cli stores or sends changes without
+#     docs/privacy-policy.md changing.
 # A commit line "Docs-Unaffected: <reason>" lifts every rule but the pairs.
 #
 # Usage:
@@ -27,6 +29,25 @@ readonly pairs="docs/PRD.md docs/PRD.jp.md
 README.md docs/README.jp.md
 docs/CONTRIBUTING.md docs/CONTRIBUTING.jp.md
 docs/conformance.md docs/conformance.jp.md"
+readonly privacy_policy=docs/privacy-policy.md
+# Files that decide where data is stored, what is on by default, or what is
+# sent; docs/privacy-policy.md states each of these as a promise to users.
+readonly privacy_sources="src/IviCli.Cli/Paths/IviPaths.cs
+src/IviCli.Cli/Logging/SerilogConfiguration.cs
+src/IviCli.Cli/Telemetry/TelemetryBootstrapper.cs
+src/IviCli.Domain/Configuration/TelemetryConfig.cs
+src/IviCli.Domain/Configuration/AuditConfig.cs
+src/IviCli.Application/Audit/AuditEvent.cs
+src/IviCli.Infrastructure/Audit/NdjsonAuditLog.cs
+src/IviCli.Domain/Auth/ApiToken.cs
+src/IviCli.Infrastructure/Auth/TomlApiTokenStore.cs
+src/IviCli.Application/Capture/ITrafficWriter.cs
+src/IviCli.Infrastructure/Capture/NdjsonTrafficWriter.cs
+src/IviCli.Infrastructure/Configuration/TomlConfigStore.cs
+src/IviCli.Infrastructure/Mock/TomlScenarioStore.cs
+src/IviCli.Infrastructure/Servers/FilePidRegistry.cs
+src/IviCli.Infrastructure/Session/JsonSessionStore.cs
+src/IviCli.Infrastructure/InfrastructureServiceCollectionExtensions.cs"
 readonly needs_changelog='^((feat|fix|perf)(\([^)]*\))?!?|[a-z]+(\([^)]*\))?!): |^BREAKING[ -]CHANGE: '
 
 decide() {
@@ -75,6 +96,13 @@ decide() {
     changed docs/PRD.md || error "A test that pins command output changed an existing expectation; update the output contract in docs/PRD.md and docs/PRD.jp.md."
     changed docs/CHANGELOG.md || error "A test that pins command output changed an existing expectation; add a docs/CHANGELOG.md entry."
   fi
+
+  local source
+  while read -r source; do
+    if changed "$source" && ! changed "$privacy_policy"; then
+      error "$source decides what ivi-cli stores or sends; update $privacy_policy to match."
+    fi
+  done <<<"$privacy_sources"
 
   if [ "$errors" -ne 0 ]; then
     echo "If no document describes this change, add a line 'Docs-Unaffected: <reason>' to a commit message."
