@@ -124,6 +124,15 @@ while read -r source; do
   fi
 done < <(sed -n '/^readonly privacy_sources="/,/"$/p' "$here/docs-follow.sh" | sed 's/^readonly privacy_sources="//; s/"$//')
 
+# A file that writes to disk or exports telemetry must be in privacy_sources,
+# or a change to it would reach users without the privacy policy following.
+while read -r writer; do
+  if ! grep -qx -- "$writer" <(sed -n '/^readonly privacy_sources="/,/"$/p' "$here/docs-follow.sh" | sed 's/^readonly privacy_sources="//; s/"$//'); then
+    echo "FAIL: $writer writes files or exports telemetry; add it to privacy_sources in docs-follow.sh"
+    failures=$((failures + 1))
+  fi
+done < <(cd "$root" && grep -rlE 'WriteAllText|WriteAllBytes|AppendAllText|FileMode\.(Append|Create|OpenOrCreate)|File\.Create\(|WriteTo\.File|AddOtlpExporter' src --include='*.cs' | grep -v '/obj/' | sort)
+
 if [ "$failures" -ne 0 ]; then
   echo "$failures case(s) failed"
   exit 1

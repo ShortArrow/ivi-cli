@@ -41,7 +41,13 @@ src/IviCli.Application/Audit/AuditEvent.cs
 src/IviCli.Infrastructure/Audit/NdjsonAuditLog.cs
 src/IviCli.Domain/Auth/ApiToken.cs
 src/IviCli.Infrastructure/Auth/TomlApiTokenStore.cs
-src/IviCli.Application/Capture/ITrafficWriter.cs"
+src/IviCli.Application/Capture/ITrafficWriter.cs
+src/IviCli.Infrastructure/Capture/NdjsonTrafficWriter.cs
+src/IviCli.Infrastructure/Configuration/TomlConfigStore.cs
+src/IviCli.Infrastructure/Mock/TomlScenarioStore.cs
+src/IviCli.Infrastructure/Servers/FilePidRegistry.cs
+src/IviCli.Infrastructure/Session/JsonSessionStore.cs
+src/IviCli.Infrastructure/InfrastructureServiceCollectionExtensions.cs"
 readonly needs_changelog='^((feat|fix|perf)(\([^)]*\))?!?|[a-z]+(\([^)]*\))?!): |^BREAKING[ -]CHANGE: '
 
 decide() {
