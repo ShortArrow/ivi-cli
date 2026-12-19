@@ -50,6 +50,23 @@ public sealed class SocketTraceTests
         debug.ShouldAllBe(m => m.Contains("1001 chars"));
     }
 
+    [Theory]
+    [InlineData("VOLT 1\u001b[2J")]
+    [InlineData("VOLT 1\u0085[12:00:00 INF] forged")]
+    [InlineData("VOLT 1\u2028[12:00:00 INF] forged")]
+    public async Task Control_and_line_separator_characters_from_a_client_are_escaped(string line)
+    {
+        await using var harness = await SocketGatewayHarness.StartAsync();
+
+        await ExchangeAsync(harness, line, expectReply: false);
+
+        var debug = DebugLines(harness).Where(m => m.Contains("VOLT 1")).ToList();
+        debug.ShouldNotBeEmpty();
+        debug.ShouldAllBe(m =>
+            !m.Any(ch => char.IsControl(ch) || ch == '\u2028' || ch == '\u2029')
+        );
+    }
+
     private static List<string> DebugLines(SocketGatewayHarness harness) =>
         harness
             .Logger.Entries.Where(e => e.Level == LogLevel.Debug)
