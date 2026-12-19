@@ -54,20 +54,20 @@
       },
       "TestableIO.System.IO.Abstractions": {
         "type": "Direct",
-        "requested": "[23.1.0, )",
-        "resolved": "23.1.0",
-        "contentHash": "qjFP81HmvWUknpayYKNrwssB9OOaFjZlURL3pXuuAkRJ7ppmlGMX3M4Gj/MOcfHivi+LYoGk83dchqTecyK8Nw==",
+        "requested": "[23.1.1, )",
+        "resolved": "23.1.1",
+        "contentHash": "Ott70FvlLUs7TShQNxMnRQuoeg6FDHzAj+xDYz/qkXRyqJfbJSg+ztwOsoYY2NeTd0cRGt/wv+Gjuz1SY+Loxw==",
         "dependencies": {
           "Testably.Abstractions.FileSystem.Interface": "11.1.0"
         }
       },
       "TestableIO.System.IO.Abstractions.TestingHelpers": {
         "type": "Direct",
-        "requested": "[23.1.0, )",
-        "resolved": "23.1.0",
-        "contentHash": "VEUGfp8BvWTbqIz2wKuijEsOwYW9mdAgDmvByjIZVuYv9Po/acEETFax6svxa+0/aPw//yYbDOiBeH4xlmoDYw==",
+        "requested": "[23.1.1, )",
+        "resolved": "23.1.1",
+        "contentHash": "QuWLpmMyeWlgVTfGNRyVSB1hrdp/Ck5WqI4vyRNkX77x95kxVkRjHVelq3yGi8No6HKZLzMxx/8qiWqlWfynDw==",
         "dependencies": {
-          "TestableIO.System.IO.Abstractions.Wrappers": "23.1.0",
+          "TestableIO.System.IO.Abstractions.Wrappers": "23.1.1",
           "Testably.Abstractions.FileSystem.Interface": "11.1.0"
         }
       },
@@ -326,7 +326,7 @@
           "IviCli.Domain": "[0.5.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
-          "TestableIO.System.IO.Abstractions": "[23.1.0, )"
+          "TestableIO.System.IO.Abstractions": "[23.1.1, )"
         }
       },
       "ivicli.backends.fake": {
@@ -357,8 +357,8 @@
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
           "NSubstitute": "[6.2.0, )",
           "Shouldly": "[4.3.0, )",
-          "TestableIO.System.IO.Abstractions": "[23.1.0, )",
-          "TestableIO.System.IO.Abstractions.TestingHelpers": "[23.1.0, )",
+          "TestableIO.System.IO.Abstractions": "[23.1.1, )",
+          "TestableIO.System.IO.Abstractions.TestingHelpers": "[23.1.1, )",
           "xunit.v3.extensibility.core": "[4.0.3, )"
         }
       },
@@ -385,9 +385,9 @@
       },
       "TestableIO.System.IO.Abstractions.Wrappers": {
         "type": "CentralTransitive",
-        "requested": "[23.1.0, )",
-        "resolved": "23.1.0",
-        "contentHash": "GQLGGQQ11UPcP2dKmmNqRtynom5i7TLI+gJosfxAazuH4KObUQv19DxCugO9YFxvTCRk6QCm02Tb/EYYg8oJkw==",
+        "requested": "[23.1.1, )",
+        "resolved": "23.1.1",
+        "contentHash": "JxCzAnfAUxLcv+D2sQmuhXlgTffEDrGhL+nUW6jiduvHTzdtAvv5oT4fH/8t9xc6JqGGj9WcF+Uj7OTNuxGyGQ==",
         "dependencies": {
           "Testably.Abstractions.FileSystem.Interface": "11.1.0"
         }

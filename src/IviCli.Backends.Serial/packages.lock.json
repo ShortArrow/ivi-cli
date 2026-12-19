@@ -137,7 +137,7 @@
           "IviCli.Domain": "[0.5.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
-          "TestableIO.System.IO.Abstractions": "[23.1.0, )"
+          "TestableIO.System.IO.Abstractions": "[23.1.1, )"
         }
       },
       "ivicli.domain": {
@@ -154,9 +154,9 @@
       },
       "TestableIO.System.IO.Abstractions": {
         "type": "CentralTransitive",
-        "requested": "[23.1.0, )",
-        "resolved": "23.1.0",
-        "contentHash": "qjFP81HmvWUknpayYKNrwssB9OOaFjZlURL3pXuuAkRJ7ppmlGMX3M4Gj/MOcfHivi+LYoGk83dchqTecyK8Nw==",
+        "requested": "[23.1.1, )",
+        "resolved": "23.1.1",
+        "contentHash": "Ott70FvlLUs7TShQNxMnRQuoeg6FDHzAj+xDYz/qkXRyqJfbJSg+ztwOsoYY2NeTd0cRGt/wv+Gjuz1SY+Loxw==",
         "dependencies": {
           "Testably.Abstractions.FileSystem.Interface": "11.1.0"
         }
