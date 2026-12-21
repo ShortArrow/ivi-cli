@@ -117,7 +117,7 @@ privately as described in
 
 ## Changes
 
-Effective date: 2026-12-15. Last updated: 2026-12-15.
+Effective date: 2026-12-19. Last updated: 2026-12-19.
 
 Changes to this policy are made in this file and are visible in its Git
 history.

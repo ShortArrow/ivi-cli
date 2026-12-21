@@ -66,6 +66,10 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **The SOCKET gateway's debug trace escapes what a client sends.** Control
+  characters and the Unicode line separators in a request are written as
+  `\uXXXX`, so a client cannot start a forged line or send terminal escape
+  sequences to the console of `ivicli mock serve -v`.
 - **`visa status --json` and `doctor --json` escape what they print.** An
   `*IDN?` answer, a failure message or a check's detail holding a newline or
   another control character made the JSON unreadable. Such characters are
