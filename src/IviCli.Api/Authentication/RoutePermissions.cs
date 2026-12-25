@@ -39,7 +39,7 @@ public static class RoutePermissions
             && (
                 path.EndsWith("/query", StringComparison.OrdinalIgnoreCase)
                 || path.EndsWith("/write", StringComparison.OrdinalIgnoreCase)
-                || path.EndsWith("/ws", StringComparison.OrdinalIgnoreCase)
+                || path.EndsWith("/visa", StringComparison.OrdinalIgnoreCase)
             )
         )
         {

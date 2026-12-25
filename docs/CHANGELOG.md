@@ -66,6 +66,11 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **The Management API's WebSocket needs the `write:scpi` scope.** A token
+  holding only `read:devices` could open `/v1/devices/{name}/visa` and send
+  SCPI writes and queries through it. The WebSocket now needs `write:scpi`,
+  as `POST …/query` and `POST …/write` do, and a token without it gets 403.
+
 - **The SOCKET gateway's debug trace escapes what a client sends.** Control
   characters and the Unicode line separators in a request are written as
   `\uXXXX`, so a client cannot start a forged line or send terminal escape

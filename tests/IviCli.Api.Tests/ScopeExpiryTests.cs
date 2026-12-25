@@ -89,6 +89,33 @@ public sealed class ScopeExpiryTests
     }
 
     [Fact]
+    public async Task Scoped_token_lacking_write_scope_is_403_on_the_visa_websocket()
+    {
+        var doc = ApiTokenDocument.Empty.Add(
+            MakeToken(scopes: ImmutableArray.Create("read:devices"))
+        );
+        var store = new FakeApiTokenStore(doc);
+        var audit = new FakeAuditLog();
+        await using var host = await ApiTestHost.StartAsync(
+            ConfigDocument.Empty,
+            tokenStore: store,
+            authOptions: new ApiAuthenticationOptions { IsLoopback = true, AllowAnonymous = false },
+            auditLog: audit
+        );
+
+        host.Client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Raw);
+        var resp = await host.Client.GetAsync(
+            "/v1/devices/psu1/visa",
+            TestContext.Current.CancellationToken
+        );
+
+        resp.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var fail = audit.Events.OfType<IviCli.Application.Audit.AuthFailed>().Single();
+        fail.Reason.ShouldBe("insufficient_scope");
+    }
+
+    [Fact]
     public async Task Scoped_token_with_read_devices_can_list_devices()
     {
         var doc = ApiTokenDocument.Empty.Add(
