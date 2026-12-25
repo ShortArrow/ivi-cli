@@ -53,6 +53,10 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Changed
 
+- **`ivicli` with no command prints help and exits 0.** It printed the help
+  with "Required command was not provided." and exited 1. An unknown command
+  still fails, and `--help` and `--version` are unchanged.
+
 - **A running gateway follows a scenario binding from the next connection.**
   The SOCKET, HiSLIP, VXI-11 and USB/IP gateways read the session's bindings
   before they choose a connection's backend, as well as on each request. A

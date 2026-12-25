@@ -6,7 +6,7 @@ tests with `IVICLI_UPDATE_CLI_REFERENCE=1` to rewrite this page.
 
 ## `ivicli`
 
-ivi-cli: integrated CLI for managing, diagnosing, and operating VISA/IVI instruments.
+ivi-cli: integrated CLI for managing, diagnosing, and operating VISA/IVI instruments. Run with no command, it prints this help and exits 0.
 
 | Option | Aliases | Required | Arity | Description |
 | --- | --- | --- | --- | --- |

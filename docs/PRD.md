@@ -135,6 +135,8 @@ ivicli
  └─ driver    # IVI driver management
 ```
 
+`ivicli` with no command prints the top-level help to stdout and exits 0. An unknown command is a usage error and exits non-zero.
+
 ---
 
 ## 6.2 VISA Operations
