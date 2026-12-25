@@ -10,6 +10,8 @@
 #   - a file that decides what ivi-cli stores or sends changes without
 #     docs/privacy-policy.md changing.
 # A commit line "Docs-Unaffected: <reason>" lifts every rule but the pairs.
+# A commit line "Translation-Only: <reason>" lets a Japanese mirror change
+# without its English original, and lifts nothing else.
 #
 # Usage:
 #   docs-follow.sh <base> <head> [<title>]
@@ -60,11 +62,13 @@ decide() {
     errors=$((errors + 1))
   }
 
+  local translation_only=false
+  grep -qE '^Translation-Only:[[:space:]]*[^[:space:]]' "$messages_file" && translation_only=true
   while read -r en jp; do
     if changed "$en" && ! changed "$jp"; then
       error "$en changed but $jp did not; change both in the same pull request."
-    elif changed "$jp" && ! changed "$en"; then
-      error "$jp changed but $en did not; change both in the same pull request."
+    elif changed "$jp" && ! changed "$en" && [ "$translation_only" = false ]; then
+      error "$jp changed but $en did not; change both in the same pull request, or add a line 'Translation-Only: <reason>' when only the translation's wording changes."
     fi
   done <<<"$pairs"
 

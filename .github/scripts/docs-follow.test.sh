@@ -114,6 +114,23 @@ expect "trailer does not lift the pair rule" fail "docs: Edit PRD" "docs/PRD.md"
   "docs: Edit PRD
 
 Docs-Unaffected: wording only"
+expect "Translation-Only lets a mirror change alone" pass "docs: Reword the Japanese README" "docs/README.jp.md" \
+  "docs: Reword the Japanese README
+
+Translation-Only: the English says the same"
+expect "Translation-Only does not let the English change alone" fail "docs: Edit PRD" "docs/PRD.md" \
+  "docs: Edit PRD
+
+Translation-Only: wording only"
+expect "empty Translation-Only lifts nothing" fail "docs: Edit" "docs/conformance.jp.md" \
+  "docs: Edit
+
+Translation-Only:"
+expect "Translation-Only lifts no other rule" fail "fix: Escape a quote" "src/IviCli.Cli/A.cs
+docs/README.jp.md" \
+  "fix: Escape a quote
+
+Translation-Only: the English says the same"
 
 # A renamed or moved source would silently stop guarding the privacy policy.
 root="$(cd "$here/../.." && pwd)"
