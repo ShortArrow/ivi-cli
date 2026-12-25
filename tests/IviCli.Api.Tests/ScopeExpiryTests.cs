@@ -88,6 +88,44 @@ public sealed class ScopeExpiryTests
         fail.Reason.ShouldBe("insufficient_scope");
     }
 
+    [Theory]
+    [InlineData("POST", "/v1/devices/psu1/query/")]
+    [InlineData("POST", "/v1/devices/psu1/write/")]
+    [InlineData("GET", "/v1/devices/psu1/visa/")]
+    [InlineData("GET", "/V1/DEVICES/psu1/VISA")]
+    public async Task Scoped_token_lacking_write_scope_is_403_whatever_the_path_spelling(
+        string method,
+        string path
+    )
+    {
+        var doc = ApiTokenDocument.Empty.Add(
+            MakeToken(scopes: ImmutableArray.Create("read:devices"))
+        );
+        var audit = new FakeAuditLog();
+        await using var host = await ApiTestHost.StartAsync(
+            ConfigDocument.Empty,
+            tokenStore: new FakeApiTokenStore(doc),
+            authOptions: new ApiAuthenticationOptions { IsLoopback = true, AllowAnonymous = false },
+            auditLog: audit
+        );
+
+        using var request = new HttpRequestMessage(new HttpMethod(method), path)
+        {
+            Content = method == "POST" ? JsonContent.Create(new ScpiRequestDto("*IDN?")) : null,
+        };
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+            "Bearer",
+            Raw
+        );
+        var resp = await host.Client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        resp.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        audit
+            .Events.OfType<IviCli.Application.Audit.AuthFailed>()
+            .Single()
+            .Reason.ShouldBe("insufficient_scope");
+    }
+
     [Fact]
     public async Task Scoped_token_lacking_write_scope_is_403_on_the_visa_websocket()
     {
