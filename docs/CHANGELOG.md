@@ -6,6 +6,8 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-25
+
 ### Added
 
 - **`mock serve` makes a scenario reachable in one command.**

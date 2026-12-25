@@ -21,7 +21,7 @@ Every release carries a self-contained archive per platform, named
 runtime bundled, so it runs on a machine with no .NET at all.
 
 ```sh
-version=0.5.0
+version=0.6.0
 curl -fsSL -o ivicli.zip \
   "https://github.com/ShortArrow/ivi-cli/releases/download/v${version}/ivicli-${version}-linux-x64.zip"
 unzip -j ivicli.zip ivicli -d ~/.local/bin
@@ -41,7 +41,7 @@ in the archive.
 On Windows the binary is `ivicli.exe`. In PowerShell:
 
 ```powershell
-$version = "0.5.0"
+$version = "0.6.0"
 Invoke-WebRequest -OutFile ivicli.zip `
   "https://github.com/ShortArrow/ivi-cli/releases/download/v$version/ivicli-$version-win-x64.zip"
 Expand-Archive ivicli.zip -DestinationPath "$env:LOCALAPPDATA\Programs\ivicli"
@@ -151,7 +151,7 @@ backend:
 
 ```toml
 [tools]
-"github:ShortArrow/ivi-cli" = { version = "0.5.0", bin = "ivicli" }
+"github:ShortArrow/ivi-cli" = { version = "0.6.0", bin = "ivicli" }
 ```
 
 `bin = "ivicli"` is required: the backend looks for an executable named
