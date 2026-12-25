@@ -16,11 +16,11 @@
       },
       "Microsoft.Extensions.Logging.Abstractions": {
         "type": "Direct",
-        "requested": "[10.0.15, )",
-        "resolved": "10.0.15",
-        "contentHash": "s5xzXGWqqlmmThMnQ1rnmL7QLwbluB2JqX9NaK8C9HPuHzN7kfmiddTRbwts5rQssATkh2B18RrofjeUD8g14A==",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "DBqfxE5p/mFWbrJECJHtSUL5PYVjcdFabCdhiolUiMAUNGAI56m2yxKKcpXvWczgNk0YECquO9lC5kh1T9nzig==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.15"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16"
         }
       },
       "Microsoft.Testing.Extensions.HangDump": {
@@ -354,11 +354,11 @@
       },
       "Microsoft.Extensions.Options": {
         "type": "Transitive",
-        "resolved": "10.0.15",
-        "contentHash": "vF3ghTChyyX3BDqRFUurk+fn8vZySFmWHm4vIeeOQbBrjnPqWrr5ceyCb1jrGpMasYdcK9IuJskLVQZWBfNxCg==",
+        "resolved": "10.0.16",
+        "contentHash": "PIYQLRwj8UAXFl+Lzzt5XxqEsUvVoNcreVg4n42k9bcSdsxISgg/9uER+2d0vRvDc/fHVes4BOjP3NUT4KDWdg==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.15",
-          "Microsoft.Extensions.Primitives": "10.0.15"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16",
+          "Microsoft.Extensions.Primitives": "10.0.16"
         }
       },
       "Microsoft.Extensions.Options.ConfigurationExtensions": {
@@ -375,8 +375,8 @@
       },
       "Microsoft.Extensions.Primitives": {
         "type": "Transitive",
-        "resolved": "10.0.15",
-        "contentHash": "NjzLiZ1/bYx8VwLqHxNnCfDTQQbCY7P1dwT7JM5FiANiaSfI6UKHi0/sla+jyRbOIbPAMJkhWQ/9pH3tMf+IrQ=="
+        "resolved": "10.0.16",
+        "contentHash": "AsbSnJ2d+0jNwsFl5ifd1L69l0NHk7vyT7cE1nANIblfny2+RRftIoCGEQ7ZmPchgVWKgNbzPa1nPGXO5/AYGA=="
       },
       "Microsoft.NETCore.Platforms": {
         "type": "Transitive",
@@ -700,7 +700,7 @@
           "IviCli.Infrastructure": "[0.5.0, )",
           "IviCli.Server": "[0.5.0, )",
           "Microsoft.Extensions.Hosting": "[10.0.15, )",
-          "Microsoft.Extensions.Logging": "[10.0.15, )",
+          "Microsoft.Extensions.Logging": "[10.0.16, )",
           "OpenTelemetry.Exporter.OpenTelemetryProtocol": "[1.21.0, )",
           "OpenTelemetry.Extensions.Hosting": "[1.21.0, )",
           "OpenTelemetry.Instrumentation.AspNetCore": "[1.21.0, )",
@@ -724,8 +724,8 @@
         "type": "Project",
         "dependencies": {
           "IviCli.Domain": "[0.5.0, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )",
-          "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )",
           "TestableIO.System.IO.Abstractions": "[23.1.0, )"
         }
       },
@@ -733,15 +733,15 @@
         "type": "Project",
         "dependencies": {
           "IviCli.Application": "[0.5.0, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )",
-          "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }
       },
       "ivicli.backends.hislip": {
         "type": "Project",
         "dependencies": {
           "IviCli.Application": "[0.5.0, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )"
         }
       },
       "ivicli.backends.local": {
@@ -749,7 +749,7 @@
         "dependencies": {
           "IviCli.Application": "[0.5.0, )",
           "IviFoundation.Visa": "[8.0.2, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )"
         }
       },
       "ivicli.backends.lxi": {
@@ -758,22 +758,22 @@
           "IviCli.Application": "[0.5.0, )",
           "Makaretu.Dns": "[2.0.1, )",
           "Makaretu.Dns.Multicast": "[0.27.0, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )",
-          "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }
       },
       "ivicli.backends.replay": {
         "type": "Project",
         "dependencies": {
           "IviCli.Application": "[0.5.0, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )"
         }
       },
       "ivicli.backends.serial": {
         "type": "Project",
         "dependencies": {
           "IviCli.Application": "[0.5.0, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
           "System.IO.Ports": "[11.0.0, )"
         }
       },
@@ -781,15 +781,15 @@
         "type": "Project",
         "dependencies": {
           "IviCli.Application": "[0.5.0, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )"
         }
       },
       "ivicli.backends.vxi11": {
         "type": "Project",
         "dependencies": {
           "IviCli.Application": "[0.5.0, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )",
-          "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }
       },
       "ivicli.domain": {
@@ -800,8 +800,8 @@
         "dependencies": {
           "IviCli.Application": "[0.5.0, )",
           "IviCli.Plugin": "[0.5.0, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )",
-          "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )",
           "TestableIO.System.IO.Abstractions": "[23.1.0, )",
           "TestableIO.System.IO.Abstractions.Wrappers": "[23.1.0, )",
           "Tomlyn": "[2.11.1, )"
@@ -817,8 +817,8 @@
         "type": "Project",
         "dependencies": {
           "IviCli.Application": "[0.5.0, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )",
-          "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.16, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }
       },
       "ivicli.testkit": {
@@ -827,7 +827,7 @@
           "IviCli.Application": "[0.5.0, )",
           "IviCli.Backends.Fake": "[0.5.0, )",
           "IviCli.Domain": "[0.5.0, )",
-          "Microsoft.Extensions.Logging.Abstractions": "[10.0.15, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )",
           "NSubstitute": "[6.2.0, )",
           "Shouldly": "[4.3.0, )",
           "TestableIO.System.IO.Abstractions": "[23.1.0, )",
@@ -873,18 +873,18 @@
       },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "CentralTransitive",
-        "requested": "[10.0.15, )",
-        "resolved": "10.0.15",
-        "contentHash": "7DUIgHeJpBs1RG0hYwWDOImXP03+uPrV5KtyUPxrZsiWadlg95aYijNKCZ2j2UmufQAmN6XEQfx4B/J6TuE7lg==",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "lsWeN69Zagl5ohY+2dPJ+QgdAuDGwqPpYQmGgVKZ+o+FHrIB7YaUc9TpmnH+2HFJwtt0sZBTxPRRVr+z4HTbhQ==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.15"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16"
         }
       },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {
         "type": "CentralTransitive",
-        "requested": "[10.0.15, )",
-        "resolved": "10.0.15",
-        "contentHash": "KczR2nV7ooeimtZxAawPht/FJUHnX+uoWy7y4pba+iaRQBwUM2NwtiqZg+/FpZDHUf2RkkzveGkhMTWDNzmDUA=="
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "kKh8j78Ec09QGH5Vp82pHxlPIa6U1svZPpGDdKSLK9/3sj02Ot93CDLGZQe8rX8T0ga8dGmD4cOJM302qwMzxw=="
       },
       "Microsoft.Extensions.Hosting": {
         "type": "CentralTransitive",
@@ -918,13 +918,13 @@
       },
       "Microsoft.Extensions.Logging": {
         "type": "CentralTransitive",
-        "requested": "[10.0.15, )",
-        "resolved": "10.0.15",
-        "contentHash": "Vya6t+hqCLeoZsbsJo5FzrEoOTK7syIeuaxLl3F8QagD3sXVxAQgmVEq5+jaA4gQ4yreg27fZ8gJH96bWtxoBQ==",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "uMFk9H4DVkDNlZi8lbiNNOw6mir3fj26opNHe0xYU86pbw4LAtwuCYGqlQehgUtk6xDhNloOudhy0H2lxW4Vmg==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection": "10.0.15",
-          "Microsoft.Extensions.Logging.Abstractions": "10.0.15",
-          "Microsoft.Extensions.Options": "10.0.15"
+          "Microsoft.Extensions.DependencyInjection": "10.0.16",
+          "Microsoft.Extensions.Logging.Abstractions": "10.0.16",
+          "Microsoft.Extensions.Options": "10.0.16"
         }
       },
       "OpenTelemetry.Exporter.OpenTelemetryProtocol": {
