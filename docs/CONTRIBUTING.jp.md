@@ -2,7 +2,7 @@
 
 # ivi-cli への貢献ガイド
 
-貢献を検討いただきありがとうございます。本ファイルは **ナビゲーションハブ** であり、各トピックはその領域を統括する Architecture Decision Record (ADR) へリンクします。ポリシーの単一情報源を ADR 側に保つため、ここでは方針を二重化しません。
+貢献をご検討いただき、ありがとうございます。本ファイルは **ナビゲーションハブ** であり、各トピックはその領域を統括する Architecture Decision Record (ADR) へリンクします。方針の記載先を ADR に一本化するため、ここには方針を重複して記載しません。
 
 ## はじめに
 
@@ -15,7 +15,7 @@ dotnet build
 dotnet test --filter "Category!=Integration"
 ```
 
-最初の `dotnet build` で `dotnet husky install` が走り、ローカル hooks が有効化されます。
+最初の `dotnet build` で `dotnet husky install` が実行され、ローカル hooks が有効になります。
 
 ## ブランチ運用とコミット
 
@@ -23,28 +23,28 @@ GitHub Flow（単一の `main`、短命の topic branch、squash-merge、Convent
 
 ## ローカル hooks
 
-Husky.Net の pre-commit が CSharpier を実行します。pre-push は [ドキュメント](#ドキュメント) に書いた文書の検査を `origin/main` と比べて実行するので、先に fetch してください。build とテストは push 時には走らせず CI（`pr.yml`）の担当 — [ADR 0025](adr/0025-dev-automation-hooks.md) を参照。
+Husky.Net の pre-commit が CSharpier を実行します。pre-push では、`origin/main` を比較対象として、[ドキュメント](#ドキュメント) で説明する文書の検査を実行します。事前に fetch してください。push 時にはビルドとテストを実行しません。ビルドとテストは CI（`pr.yml`）で実行します。[ADR 0025](adr/0025-dev-automation-hooks.md) を参照してください。
 
 ## CI ゲーティング
 
-`pr.yml`（PR）、`nightly.yml`（スケジュール、Integration を含む）、`release.yml`（tag 起動）— [ADR 0020](adr/0020-ci-cd-strategy.md) を参照。`docs-sync-check` ジョブが、bilingual ペアを含め、文書が変更に追従していることを強制します（[ドキュメント](#ドキュメント) を参照）。
+`pr.yml`（PR）、`nightly.yml`（スケジュール、Integration を含む）、`release.yml`（tag 起動）— [ADR 0020](adr/0020-ci-cd-strategy.md) を参照。`docs-sync-check` ジョブでは、英語版と日本語版の両方を含め、変更に合わせて文書を更新することを必須としています（[ドキュメント](#ドキュメント) を参照）。
 
 ## 依存パッケージの追加
 
-PackageReference を 1 つ増やすことは、再配布義務を 1 つ増やすことでもあります。そのアセンブリは release アーカイブ・コンテナイメージ・tool パッケージのいずれでも `ivicli` と並んで配布されます。同じ PR で `THIRD-PARTY-NOTICES.md` にエントリを追加してください。`notices-sync` ジョブが `src/IviCli.Cli/packages.lock.json` と突き合わせ、記載漏れも、パッケージが消えた後に残ったエントリも失敗させます。ライセンスは NuGet のメタデータではなくプロジェクト本体から読むこと — メタデータにライセンスを一切宣言していない依存が複数あります。[ADR 0046](adr/0046-licensing.md) を参照。
+PackageReference を 1 つ増やすことは、再配布義務を 1 つ増やすことでもあります。そのアセンブリは release アーカイブ・コンテナイメージ・tool パッケージのいずれでも `ivicli` と並んで配布されます。同じ PR で `THIRD-PARTY-NOTICES.md` にエントリを追加してください。`notices-sync` ジョブは、`THIRD-PARTY-NOTICES.md` と `src/IviCli.Cli/packages.lock.json` を突き合わせます。記載漏れがある場合や、パッケージの削除後もエントリが残っている場合は、ジョブが失敗します。ライセンスはパッケージではなくプロジェクト本体から読むこと — NuGet のメタデータにライセンスを一切宣言していない依存が複数あります。[ADR 0046](adr/0046-licensing.md) を参照。
 
 ## ドキュメント
 
-リポジトリの文書は英語を primary とし、PRD・README・本ファイルは `**English** | [日本語](...)` スイッチャヘッダ付きで `*.jp.md` の日本語ミラーを必須とします — [ADR 0024](adr/0024-documentation-policy.md) を参照。
+リポジトリの文書は英語版を正本とします。PRD・README・本ファイルには、言語切り替え用のヘッダー（`**English** | [日本語](...)`）を付けた日本語版（`*.jp.md`）が必要です。[ADR 0024](adr/0024-documentation-policy.md) を参照してください。
 
 文書は、それが説明するコードと同じ PR で変更します。`.github/scripts/docs-follow.sh` は、次のときに PR と push を失敗させます。
 
-- PRD・README・本ファイル・conformance 文書が、片方の言語だけ変わったとき
-- `feat`・`fix`・`perf`、または破壊的な変更が `src/` を変えたのに、`docs/CHANGELOG.md` の `[Unreleased]` に記載がないとき
+- PRD・README・本ファイル・conformance 文書のいずれかで、一方の言語版だけが変更されたとき
+- `src/` に `feat`・`fix`・`perf` のいずれかに該当する変更、または破壊的な変更を加えたのに、`docs/CHANGELOG.md` の `[Unreleased]` に記載がないとき
 - `docs/cli-reference.md` が変わったのに PRD と CHANGELOG が変わっていないとき、またはコマンドが増減したのに README のコマンド一覧が変わっていないとき
-- `*FormatterTests.cs` が既存の出力の期待値を変えたのに、PRD と CHANGELOG が変わっていないとき
+- `*FormatterTests.cs` で出力の期待値を変更したのに、PRD と CHANGELOG が更新されていないとき
 
-`docs/cli-reference.md` は生成物です。コマンド・引数・オプション・その `--help` の文を変えたら、`IVICLI_UPDATE_CLI_REFERENCE=1 dotnet test --project tests/IviCli.Cli.Tests -- --filter-class "*CliReferenceTests"` を実行して、その文書をコミットしてください。説明すべき文書がない変更では、コミットメッセージに `Docs-Unaffected: <理由>` という行を足してください。検査はその理由をレビュー担当に向けて表示します。検査が見るのは文書が変わったことだけで、内容が正しいかはレビューの担当です。
+`docs/cli-reference.md` は生成物です。コマンド・引数・オプション、またはそれらの `--help` の説明文を変更したら、`IVICLI_UPDATE_CLI_REFERENCE=1 dotnet test --project tests/IviCli.Cli.Tests -- --filter-class "*CliReferenceTests"` を実行し、`docs/cli-reference.md` をコミットしてください。どの文書も説明していない変更では、コミットメッセージに `Docs-Unaffected: <理由>` という行を足してください。検査時に、レビュー担当者向けにその理由が表示されます。検査では、文書が変更されたかどうかだけを確認します。内容が正しいかどうかは、レビューで確認します。
 
 ## アーキテクチャ
 
@@ -52,14 +52,14 @@ Clean Architecture + DDD + handler レベル CQRS（[ADR 0003](adr/0003-architec
 
 ## テスト
 
-xUnit v3 + Shouldly + Testably.Abstractions。テストは `src/` を 1:1 でミラー (`IviCli.<Layer>.Tests`)。挙動変更には TDD（Red → Green → Refactor）を採用してください。
+xUnit v3 + Shouldly + Testably.Abstractions。テストは `src/` と 1 対 1 で対応する構成にします（`IviCli.<Layer>.Tests`）。挙動変更には TDD（Red → Green → Refactor）を採用してください。
 
-Integration テストは `[Trait("Category", "Integration")]` を付与し、PR ビルドでは既定で skip され、`nightly.yml` で実行されます。
+Integration テストには `[Trait("Category", "Integration")]` を付与します。Integration テストは PR ビルドでは既定でスキップされ、`nightly.yml` で実行されます。
 
 ## 品質保証とサポート範囲
 
-各リリースが検証する内容、pre-1.0 の互換性契約、動作確認済み計測器の方針、サポート水準 — [ADR 0047](adr/0047-quality-assurance-and-support-scope.md) を参照。プラットフォームカバレッジ（出荷 RID ごとのネイティブテスト + スモーク）— [ADR 0016](adr/0016-cross-platform-policy.md) を参照。脆弱性は public issue ではなく [SECURITY.md](../SECURITY.md) を通して報告してください。
+各リリースで検証する内容、pre-1.0 の互換性契約、動作確認済み計測器に関する方針、サポート水準については、[ADR 0047](adr/0047-quality-assurance-and-support-scope.md) を参照してください。プラットフォームカバレッジ（出荷 RID ごとのネイティブテスト + スモーク）— [ADR 0016](adr/0016-cross-platform-policy.md) を参照。脆弱性は public issue ではなく [SECURITY.md](../SECURITY.md) を通して報告してください。
 
 ## ADR
 
-Accepted な意思決定はすべて [`docs/adr/`](adr/) に置きます。ADR は現に有効な決定を述べます。決定が変わったときは、新しい ADR で supersede せず、通常の PR でその ADR を書き直します。規約は [ADR 0000](adr/0000-adr-policy.md) にあります。
+採択された決定はすべて [`docs/adr/`](adr/) に記録します。ADR には現在有効な決定を記載します。決定が変わったときは、新しい ADR で置き換えず、通常の PR で既存の ADR を書き直します。規約は [ADR 0000](adr/0000-adr-policy.md) にあります。
