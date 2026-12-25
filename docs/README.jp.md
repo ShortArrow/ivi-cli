@@ -6,30 +6,41 @@
 
 `ivi-cli` は、VISA/IVI 経由で計測器を管理・診断・操作する統合 CLI です。
 
-> ステータス: **v0.5.0 (pre-1.0.0)。** 実装済み: CLI core、HiSLIP / VXI-11 / SOCKET gateway、シナリオ駆動 mock-VISA コンテナ (ghcr.io/shortarrow/ivi-cli-mock)、mock を USB 計測器または COM ポートとして見せる USB/IP gateway、VISA ランタイムの有無を問わないシリアル計測器、Management HTTP / WebSocket API (PAT + TLS + audit)、OpenTelemetry、LAN と USB の discovery (LXI mDNS + VXI-11 broadcast、USB はインストール済み VISA ランタイム経由、opt-in の `--port` socket sweep)。1.0.0 までは破壊的変更の可能性が残ります。[CHANGELOG.md](CHANGELOG.md) も参照。
+> ステータス: **v0.5.0（pre-1.0.0）。** 以下の機能を実装済みです。
+>
+> - CLI のコア機能
+> - HiSLIP / VXI-11 / SOCKET ゲートウェイ
+> - シナリオ駆動の mock-VISA コンテナ（ghcr.io/shortarrow/ivi-cli-mock）
+> - モックを USB 計測器または COM ポートとして認識させる USB/IP ゲートウェイ
+> - VISA ランタイムの有無を問わず利用できるシリアル計測器への対応
+> - 管理用 HTTP / WebSocket API（PAT + TLS + 監査）
+> - OpenTelemetry
+> - LAN および USB 機器の検出（LXI mDNS + VXI-11 ブロードキャスト、インストール済みの VISA ランタイムを介した USB 機器の検出、`--port` で有効にするソケットスキャン）
+>
+> 1.0.0 までは破壊的変更の可能性が残ります。[CHANGELOG.md](CHANGELOG.md) も参照。
 
 ## ハイライト
 
 - **状態保持型・VISA ネイティブな CLI**
-  - **シェルのカレントディレクトリのような「現在の機器」.** `ivicli visa add psu1 <resource>` で alias を一度登録し、`ivicli visa use psu1` で *現在の機器* に設定すれば、以降の `visa query` / `write` / `script` は対象指定が一切不要です（VISA リソースはもちろん alias すら書かなくてよい）。
-  - **VISA 互換.** 標準的な `TCPIP::` / `USB::` / `GPIB::` / `ASRL::` のリソース文字列を独自構文なしで扱います。`USB::` にはインストール済みの VISA runtime が必要です。リソースでシリアルポートを名指しするとき (`ASRL/dev/ttyUSB0::INSTR`、`ASRLCOM3::INSTR`) は不要で、`ASRL1::INSTR` がこのマシンのどのポートかは `visa asrl add` で登録します。
-  - **自動化指向.** stdout はデータ (`--json` 含む)、stderr はログ専用。終了コードは POSIX 慣習に従い、bash / zsh / PowerShell の補完をサポートします。
+  - **シェルのカレントディレクトリのような「現在の機器」。** `ivicli visa add psu1 <resource>` でエイリアスを一度登録し、`ivicli visa use psu1` で *現在の機器* に設定します。以降の `visa query` / `write` / `script` では、VISA リソースもエイリアスも指定する必要がありません。
+  - **VISA 互換。** 標準的な `TCPIP::` / `USB::` / `GPIB::` / `ASRL::` のリソース文字列を独自構文なしで扱います。`USB::` を使用するには、VISA ランタイムがインストールされている必要があります。リソース文字列でシリアルポートを直接指定する場合（`ASRL/dev/ttyUSB0::INSTR`、`ASRLCOM3::INSTR`）、VISA ランタイムは不要です。`ASRL1::INSTR` がこのマシンのどのポートに対応するかは、`visa asrl add` で登録します。
+  - **自動化指向。** stdout はデータ（`--json` 含む）、stderr はログ専用。終了コードは POSIX の慣習に従います。bash / zsh / PowerShell のシェル補完もサポートしています。
 - **発見と可視化**
-  - **自動 discovery.** `ivicli visa scan` で LAN 上の機器を LXI mDNS / DNS-SD + VXI-11 portmapper broadcast で発見、`--add` を付ければそのまま `visa add` でまとめて登録します。
-  - **IVI Configuration Store の中身を覗く.** `ivicli driver list` / `ivicli logical list` で `IviConfigurationStore.xml` を読み、インストール済み IVI ドライバ / 論理名を列挙。「機器とは通信できるけどドライバが合ってない」系のデバッグを Configuration Server GUI を開かずに片付けられます。
+  - **自動 discovery。** `ivicli visa scan` で LAN 上の機器を LXI mDNS / DNS-SD + VXI-11 portmapper broadcast で発見し、応答した機器をすべて一覧表示します。`--add` を付ければそのまま `visa add` でまとめて登録します。
+  - **IVI Configuration Store の中身を覗く。** `ivicli driver list` / `ivicli logical list` で `IviConfigurationStore.xml` を読み、インストール済み IVI ドライバ / 論理名を列挙。Configuration Server GUI を開かずに、「機器とは通信できるものの、ドライバが適合しない」といった問題を調査できます。
 - **バックエンドとゲートウェイ**
-  - **複数バックエンド.** Local NI-VISA / HiSLIP / VXI-11 / raw TCP SOCKET / シリアルポート / Fake (プログラム可能 + scenario 再生) / Replay (厳密な決定論的再生) を単一の `IIviBackend` port 越しに提供します。
-  - **ゲートウェイサーバ.** ローカル計測器を HiSLIP (`TCPIP::host::hislip0::INSTR`) または raw socket で公開し、リモートの PyVISA / NI-VISA クライアントから駆動できます。
+  - **複数のバックエンド。** Local NI-VISA / HiSLIP / VXI-11 / raw TCP SOCKET / シリアルポート / Fake（プログラム可能、シナリオ再生対応）/ Replay（厳密な決定論的再生）を、単一の `IIviBackend` ポートを介して提供します。
+  - **ゲートウェイサーバ。** ローカル計測器を HiSLIP (`TCPIP::host::hislip0::INSTR`) または raw socket で公開し、リモートの PyVISA / NI-VISA クライアントから、テストを再配置せずに駆動できます。
 - **ハードウェアなしでテスト**
-  - **モック計測器を動かす.** `Fake` backend は *scenario*（`query → response` ルールの集合。ルールにはサービスリクエストで返すステータスバイトも書ける）に従って SCPI に応答するので、`ivicli`（または自作の VISA アプリ）を実機なしのスタンドインと対話させられます。
-  - **モックを USB で挿す.** `usbip` gateway が scenario 付きの device を USB/IP で公開し、usbip-win2（Windows）や `vhci-hcd`（Linux）で attach すると、ホストの USB スタックとベンダ VISA からは USBTMC 計測器（`USB0::0x1209::0x0001::<device>::INSTR`）に見えます。CDC-ACM プロファイルなら普通の COM ポートです。
-  - **録って再生.** 実機セッション（`IVICLI_CAPTURE=<path>`）または SCPI スクリプト実行（`mock scenario record --from-script foo.scpi`）を scenario に録り、`IVICLI_REPLAY=<scenario>` で決定論的に再実行できます — 回帰チェックに実機を消費しません。
-  - **SCPI スクリプトの実行と Lint.** `visa script foo.scpi` は `.scpi` ファイル（[SCPI](https://www.ivifoundation.org/downloads/SCPI/scpi-99.pdf) コマンド + ivi-cli 独自のインラインアサーション）を現在の機器に対して実行、`visa lint foo.scpi` は実行前に未知の SCPI ルート（IEEE 488.2 + SCPI core）を検出します。
-  - **監査向け.** `IVICLI_CAPTURE=<path>` を設定するとすべての backend 操作が NDJSON ログにストリームされ、`tail -f path | jq` で後追い確認できるほか、`ivicli mock received <device> --match ':VOLT'` でモックへ実際に届いた SCPI 書き込みをアウトオブバンドで確認できます（テストが自身の VISA スタック経由でモックを駆動する場合に有効）。
-- **コントロールプレーン (HTTP / WebSocket API)**
-  - **JSON HTTP API.** `ivicli api start` で HTTP JSON API を `http://127.0.0.1:8080/v1` に公開（`/openapi/v1.json` 付き）。AI agent / ダッシュボード / CI スクリプトが VISA を喋らずに device 列挙・SCPI クエリ・status 取得できます。
-  - **ブラウザ向けストリーミング.** WebSocket を `ws://127.0.0.1:8080/v1/devices/{name}/visa` に開けば `{op:'query',scpi:'…'}` フレームを送って `{event:'response',…}` で受け取れます。ダッシュボードや AI agent ランタイム向け。
-  - **API の鍵掛け.** `ivicli api token create` で PAT を生成（表示は 1 回限り、保存されるのはハッシュのみ）。HTTP は `Authorization: Bearer …`、WebSocket は `ivi-cli-pat.<token>` サブプロトコルで検証され、loopback の外にもバインドできます。
+  - **モック計測器を動かす。** `Fake` バックエンドは *シナリオ*（`query → response` ルールの集合。ルールにはサービスリクエストを発生させるステータスバイトも書ける）に従って SCPI に応答するので、`ivicli`（または自作の VISA アプリ）を実機なしのスタンドインと対話させられます。
+  - **モックを USB で挿す。** `usbip` ゲートウェイは、シナリオを設定したデバイスを USB/IP で公開します。usbip-win2（Windows）や `vhci-hcd`（Linux）で接続すると、ホストの USB スタックとベンダー製の VISA は、そのデバイスを USBTMC 計測器（`USB0::0x1209::0x0001::<device>::INSTR`）として認識します。CDC-ACM プロファイルなら普通の COM ポートです。
+  - **記録と再生。** 実機とのセッション（`IVICLI_CAPTURE=<path>`）または SCPI スクリプトの実行内容（`mock scenario record --from-script foo.scpi`）をシナリオに記録できます。`IVICLI_REPLAY=<scenario>` で決定論的に再生できるため、回帰テストに実機は不要です。
+  - **SCPI スクリプトの実行と Lint。** `visa script foo.scpi` は、現在の機器に対して `.scpi` ファイル（[SCPI](https://www.ivifoundation.org/downloads/SCPI/scpi-99.pdf) コマンドと ivi-cli 独自のインラインアサーション）を実行します。`visa lint foo.scpi` は、実行前に未知の SCPI ルート（IEEE 488.2 + SCPI core）を検出します。
+  - **監査向け。** `IVICLI_CAPTURE=<path>` を設定すると、すべてのバックエンド操作が NDJSON ログに逐次記録されます。記録内容は `tail -f path | jq` で後から確認できます。また、`ivicli mock received <device> --match ':VOLT'` を使うと、モックに実際に届いた SCPI 書き込みをアウトオブバンドで確認できます。この方法は、テストが独自の VISA スタックを介してモックを操作する場合に有効です。
+- **コントロールプレーン（HTTP / WebSocket API）**
+  - **JSON HTTP API。** `ivicli api start` で JSON HTTP API を `http://127.0.0.1:8080/v1` に公開（`/openapi/v1.json` 付き）。AI エージェント、ダッシュボード、CI スクリプトから、VISA を直接使わずにデバイスの一覧取得、SCPI クエリの送信、ステータスの取得ができます。
+  - **ブラウザ向けストリーミング。** `ws://127.0.0.1:8080/v1/devices/{name}/visa` に WebSocket で接続し、`{op:'query',scpi:'…'}` フレームを送信すると、`{event:'response',…}` の形式で応答を受け取れます。ダッシュボードや AI エージェントのランタイム向け。
+  - **API の鍵掛け。** `ivicli api token create` で PAT を生成（表示は 1 回限り、保存されるのはハッシュのみ）。HTTP では `Authorization: Bearer …`、WebSocket では `ivi-cli-pat.<token>` サブプロトコルを使ってトークンを検証します。ループバック以外のアドレスにもバインドできます。
 
 ## インストール
 
@@ -45,7 +56,7 @@ dotnet tool install -g ivi-cli
 
 リリースは `win-x64` / `win-arm64` / `linux-x64` / `linux-arm64` / `osx-x64` / `osx-arm64` を提供します。
 
-mise やコンテナからの導入、ランタイムを別パッケージに分けているディストリビューションで出る `No frameworks were found` の対処は[インストールガイド](guides/install.md)にまとめてあります。
+[インストールガイド](guides/install.md)では、mise やコンテナを使った導入方法を説明しています。また、ランタイムを別々のパッケージで提供するディストリビューションで `No frameworks were found` と表示された場合の対処方法も紹介しています。
 
 ## クイックスタート
 
@@ -58,10 +69,10 @@ ivicli visa use psu1
 ivicli visa query "*IDN?"
 ivicli visa write "OUTP ON"
 
-# 3. ハードウェアの代わりに録画済みシナリオを再生
+# 3. 実機を使わずに記録済みのシナリオを再生
 IVICLI_REPLAY=psu1-smoke ivicli visa query "*IDN?"
 
-# 4. 登録した計測器をライブ表示で監視 (Ctrl+C で終了)
+# 4. 登録した計測器をライブ表示で監視（Ctrl+C で終了）
 ivicli visa watch --interval 500
 
 # 5. リモートクライアント用に HiSLIP で公開
@@ -82,28 +93,28 @@ ivicli server start hislip-srv
 
 ## すぐ試す — ハードウェア不要
 
-既製の mock 計測器をワンコマンドで — .NET インストール不要、設定不要:
+既製のモック計測器を 1 つのコマンドで起動できます。.NET のインストールや設定は不要です。
 
 ```sh
 docker run --rm -p 4880:4880 -p 5025:5025 \
     ghcr.io/shortarrow/ivi-cli-mock:latest
 
-# 別ターミナルから ivicli 自身 (or 任意の SCPI クライアント) で:
+# 別のターミナルで ivicli または任意の SCPI クライアントを使用
 ivicli visa add mock TCPIP::localhost::hislip0::INSTR
 ivicli visa query mock "*IDN?"
 # → IVICLI-MOCK,gateway,1,0.1.0
 ```
 
-コンテナは同じシナリオを HiSLIP gateway (`4880`) と raw SOCKET gateway (`5025`) の両方で公開します（`*IDN?` / `*RST` / `*OPC?` / `SYST:ERR?` が初期対応済）。
+コンテナは同じシナリオを HiSLIP ゲートウェイ（`4880`）と raw SOCKET ゲートウェイ（`5025`）の両方で公開します。初期状態で `*IDN?` / `*RST` / `*OPC?` / `SYST:ERR?` に対応しています。
 
 ## VISA 計測器をモックする
 
-VISA 計測器を操作するアプリを開発していて、実機を用意せずにテストしたい場合、アプリの SCPI に応答する mock を立てられます:
+VISA 計測器を操作するアプリの開発時に、実機を用意せずにテストしたい場合は、アプリが送信する SCPI コマンドに応答するモックを起動できます。
 
-- **既製 mock を動かす** — 上のコンテナ、または bare CLI。
+- **既製モックを動かす** — 上のコンテナ、または bare CLI。
 - **自分の計測器用にシナリオを書く** — `*IDN?`・各クエリ・状態遷移をマッピング。
-- **提供する** — `ivicli mock serve my-dmm --type hislip` で待ち受けを始め、接続先のリソースを表示します。`ivicli mock unserve <name>` で登録したものを削除します。
-- **アプリを接続する** — `ivicli` や任意の VISA クライアント。NI-VISA / Keysight-VISA アプリは mock を NI MAX に登録。
+- **提供する** — `ivicli mock serve my-dmm --type hislip` で待ち受けを始め、接続先のリソースを表示します。`ivicli mock unserve <name>` を実行すると、`mock serve` で登録したものが削除されます。
+- **アプリを接続する** — `ivicli` や任意の VISA クライアントから接続します。NI-VISA / Keysight-VISA を使うアプリの場合は、モックを NI MAX に登録します。
 
 → 手順は **[Mock a VISA instrument](guides/mock-a-visa-instrument.md)**（英語ガイド）、完全な実例は **[PSU サンプル](samples/psu/)**（drop-in シナリオ + セットアップスクリプト）。
 
@@ -114,9 +125,9 @@ VISA 計測器を操作するアプリを開発していて、実機を用意せ
 | `visa` | `add` `remove` `list` `use` `current` `scan` `query` `write` `read` `status` `script` `monitor` `watch` `lint` + `asrl add` / `asrl list` / `asrl remove` | 計測器の管理と通信 |
 | `mock scenario` | `list` `create` `remove` `show` `activate` `deactivate` `record` `import` + `scene add` / `scene remove` | モックデバイス用シナリオの編集と記録 |
 | `mock received` | `<device>` | デバイスが受信した SCPI 書き込みを `IVICLI_CAPTURE` トラフィックログから確認 |
-| `mock serve` / `mock unserve` | `<scenario>` / `<name>` | シナリオを 1 コマンドで 1 つのアドレスに提供し、そのとき登録したものを削除 |
+| `mock serve` / `mock unserve` | `<scenario>` / `<name>` | 1 つのコマンドでシナリオを単一のアドレスで公開し、公開時の登録内容を削除 |
 | `server` | `add` `remove` `list` `route add` / `route remove` / `route list` `start` `stop` `status` `log` | ゲートウェイサーバのライフサイクル |
-| `api` | `start` `stop` `token create` `token list` `token revoke` | Management HTTP JSON API + WebSocket サブプロトコル + PAT 認証 |
+| `api` | `start` `stop` `token create` `token list` `token revoke` | Management JSON HTTP API + WebSocket サブプロトコル + PAT 認証 |
 | top-level | `doctor` `completion <shell>` | 環境ヘルスチェック + シェル補完 |
 
 ## 詳細度 / フォーマットのフラグ
@@ -126,7 +137,7 @@ VISA 計測器を操作するアプリを開発していて、実機を用意せ
 | （なし） | Information 以上 |
 | `-v`, `--verbose` | Debug 以上 |
 | `-vv` | Trace 以上 |
-| `-q`, `--quiet` | Warning 未満を console から抑制（file sink には影響なし） |
+| `-q`, `--quiet` | Warning 未満のログのコンソール出力を抑制（ファイル出力には影響なし） |
 | `--log-file <path>` | rolling log file の出力先を上書き |
 | `--log-format human\|json` | console の format（既定 `human`） |
 
@@ -143,7 +154,7 @@ eval "$(ivicli completion zsh)"
 ivicli completion powershell | Out-String | Invoke-Expression
 ```
 
-導入後、`<Tab>` でサブコマンド・オプション・実行時識別子（device alias、server 名、scenario 名）が展開されます。
+導入後は、`<Tab>` キーでサブコマンド、オプション、実行時識別子（デバイスのエイリアス、サーバ名、シナリオ名）を補完できます。
 
 ## どう繋がるか
 
@@ -177,32 +188,32 @@ flowchart LR
     a["AI agent / dashboard / CI"] -->|"HTTP / WebSocket API"| c["ivicli"] --> i["計測器"]
 ```
 
-内部の層構成（Clean Architecture と一方向の依存方向、アーキテクチャテストで強制）は、コントリビュータ向けの関心事であり、この利用者向け README には含めていません。
+内部の層構成（Clean Architecture と、アーキテクチャテストで保証する一方向の依存関係）はコントリビュータ向けの内容であるため、利用者向けのこの README では説明を省いています。
 
 ## サポートと品質
 
-**各リリースが検証していること。** `vX.Y.Z` リリースは、タグ付けされたコミットで以下すべてが通過した場合のみ公開されます:
+**各リリースの検証項目。** `vX.Y.Z` リリースは、タグ付けされたコミットが以下の条件をすべて満たした場合にのみ公開されます。
 
-- 6 種のバイナリ (win / linux / osx × x64 / arm64) それぞれについて、ビルド + unit / architecture テストスイート通過に加え、**同一 OS・同一アーキテクチャのネイティブランナー上で** 起動スモークを実行;
-- mock コンテナが multi-arch push の前に、amd64 / arm64 **両方の** ネイティブ環境で HEALTHCHECK + SCPI round-trip スモークを通過;
+- 6 種類のバイナリ（win / linux / osx × x64 / arm64）をそれぞれビルドし、単体テストとアーキテクチャテストに合格していること。さらに、**同じ OS とアーキテクチャのネイティブランナー上で**起動時のスモークテストを実施していること。
+- モックコンテナが multi-arch push の前に、amd64 / arm64 **両方の** ネイティブ環境で HEALTHCHECK + SCPI round-trip スモークを通過;
 - タグ・プロジェクトバージョン・CHANGELOG エントリの一致。
 
-Integration スイート（実ソケット、PyVISA 相互運用）は 3 OS 上で nightly 実行されますが、リリースゲートではありません。
+統合テストスイート（実際のソケットを使ったテスト、PyVISA との相互運用テスト）は、3 種類の OS で毎晩実行されます。このテストの合格はリリースの必須条件ではありません。
 
-**互換性の約束 (pre-1.0)。** バージョンが 0.x の間、次の 2 面を安定した契約として扱います: **`--json` 出力スキーマ** と **`config.toml` / scenario TOML スキーマ**。いずれかを破壊する変更には minor バージョンアップ (0.Y → 0.Y+1) と CHANGELOG への明示的な記載が必須です — patch リリースはこれらを壊しません。それ以外（human-readable 出力、ログ文言、Management API の形状、コンテナ内部）は 1.0 まではどのリリースでも変わり得ます。
+**互換性の約束（pre-1.0）。** バージョンが 0.x の間は、**`--json` の出力スキーマ**と**`config.toml` およびシナリオの TOML スキーマ**の 2 項目について互換性を維持します。いずれかの互換性を損なう変更を行う場合は、マイナーバージョンを上げ（0.Y → 0.Y+1）、変更内容を CHANGELOG に明記する必要があります。パッチリリースでは、これらの互換性を維持します。それ以外（human-readable 出力、ログ文言、Management API の形状、コンテナ内部）は 1.0 まではどのリリースでも変わり得ます。
 
-**動作確認済み計測器。** 実機での確認記録は [docs/verified-instruments.md](verified-instruments.md) にあります: point-in-time のエントリで、リストにない計測器は標準規格準拠を目標とする best-effort の扱いです。
+**動作確認済み計測器。** 実機での動作確認結果は [docs/verified-instruments.md](verified-instruments.md) に記載しています。各記録は確認時点の結果を示しています。一覧にない計測器については、標準規格への準拠を目指し、可能な範囲で対応します。
 
-**サポート。** GitHub issues による best-effort、SLA なし。サポート対象は最新リリースのみ — 修正は新リリースとして出荷し、backport は行いません。脆弱性は [SECURITY.md](../SECURITY.md) を参照。
+**サポート。** GitHub issues による best-effort、SLA なし。サポート対象は最新リリースのみです。修正は新しいリリースとして提供します。過去のバージョンへのバックポートは行いません。脆弱性は [SECURITY.md](../SECURITY.md) を参照。
 
 ## ドキュメント
 
 - [PRD](PRD.jp.md) — プロダクト要件
-- [Architecture Decision Records](adr/) — Accepted な意思決定。
+- [Architecture Decision Records](adr/) — 採択済みの意思決定
 - [Domain glossary](domain-glossary.md) — ユビキタス言語カタログ
-- [規格への準拠](conformance.jp.md) — VISA・VXI-11・HiSLIP のどこに準拠し、どこで逸脱し、規格が定めていない部分を ivi-cli がどう定めたか
+- [規格への準拠](conformance.jp.md) — VISA・VXI-11・HiSLIP への準拠箇所、規格からの逸脱箇所、および規格に定めのない部分に対する ivi-cli 独自の定義
 - [Guides](guides/) — タスク指向の how-to。まずは [Mock a VISA instrument](guides/mock-a-visa-instrument.md)
-- [Samples](samples/) — ハードウェアなしでテストするための **モック計測器** 一式: そのまま投入できる scenario + セットアップスクリプト (例: [PSU モック](samples/psu/))
+- [Samples](samples/) — ハードウェアなしでテストするための **モック計測器** 一式: そのまま投入できるシナリオ + セットアップスクリプト（例: [PSU モック](samples/psu/)）
 - [Contributing](CONTRIBUTING.jp.md) — ローカル開発・ブランチ運用・hooks
 
 ## ソースからビルド
@@ -214,15 +225,13 @@ dotnet build
 dotnet test --filter "Category!=Integration"
 ```
 
-ローカルの CSharpier formatter チェック (commit 時) は初回 `dotnet husky install` で導入されます。build とテストは push 時ではなく CI で実行されます。
+初回に `dotnet husky install` を実行すると、コミット時に CSharpier によるフォーマットチェックがローカルで行われるようになります。ビルドとテストはプッシュ時ではなく CI で実行されます。
 
 ## ライセンス
 
-以下のいずれかを
+本プロジェクトはデュアルライセンスを採用しています。利用者は以下のいずれかのライセンスを選択できます。
 
-- MIT ライセンス ([LICENSE-MIT](../LICENSE-MIT) または <http://opensource.org/licenses/MIT>)
-- Apache License, Version 2.0 ([LICENSE-APACHE](../LICENSE-APACHE) または <http://www.apache.org/licenses/LICENSE-2.0>)
+- MIT ライセンス（[LICENSE-MIT](../LICENSE-MIT) または <http://opensource.org/licenses/MIT>）
+- Apache License, Version 2.0（[LICENSE-APACHE](../LICENSE-APACHE) または <http://www.apache.org/licenses/LICENSE-2.0>）
 
-利用者の選択で適用できるデュアルライセンスです。
-
-明示的に別段の定めをしない限り、本プロジェクトへ意図的に提出された貢献（Apache-2.0 ライセンスに定義される Contribution）は、追加の条項なしに上記のデュアルライセンスで提供されるものとします。
+明示的に別段の定めをしない限り、本プロジェクトへの組み込みを目的として意図的に提出された貢献（Apache-2.0 ライセンスに定義される Contribution）は、追加の条項なしに上記のデュアルライセンスで提供されるものとします。
