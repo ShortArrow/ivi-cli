@@ -6,7 +6,7 @@
 
 ## 1. 製品概要
 
-`IVI-CLI` は、VISA/IVI ベースの計測器環境を管理・診断・操作するための統合CLIツールである。
+`IVI-CLI` は、VISA/IVI ベースの計測器環境を管理・診断・操作するための統合 CLI ツールである。
 
 SCPI 操作だけでなく、VISA/IVI 環境診断・alias 管理・remote instrument gateway・CI/AI integration を統合する。
 
@@ -18,38 +18,34 @@ SCPI 操作だけでなく、VISA/IVI 環境診断・alias 管理・remote instr
 
 ### G1. VISA/IVI 環境の可視化
 
-VISA implementation・device・logical name・backend 状態をCLIから把握できる。
+CLI から、VISA の実装、デバイス、論理名、およびバックエンドの状態を把握できる。
 
 ---
 
-### G2. 計測器操作UXの改善
+### G2. 計測器操作 UX の改善
 
-毎回 VISA resource を入力せず：
+操作状態を保持することで、毎回 VISA リソースを入力する必要がない UX を提供する。以下に操作例を示す。
 
 ```bash
 ivicli visa use psu1
 ivicli visa query "*IDN?"
 ```
 
-のような状態保持型UXを提供する。
-
 ---
 
 ### G3. Remote Instrument Operation
 
-別PCに接続された計測器群を：
+別の PC に接続された計測器群を、次のように透過的に操作できる。
 
 ```bash
 ivicli --server lab visa query psu1 "*IDN?"
 ```
 
-のように透過的に操作できる。
-
 ---
 
 ### G4. Automation Friendly
 
-CI/CD・PowerShell・bash・Python・AI Agent・Remote Lab に適合する。
+CI/CD、PowerShell、bash、Python、AI エージェント、リモートラボに適合する。
 
 ---
 
@@ -60,8 +56,8 @@ CI/CD・PowerShell・bash・Python・AI Agent・Remote Lab に適合する。
 * GUI
 * 波形解析
 * ドライバ自動生成
-* 完全なIVI Configuration Store互換
-* NI MAX互換UI
+* IVI Configuration Store との完全な互換性
+* NI MAX 互換 UI
 * VISA implementation 自体の提供
 * オシロ画面キャプチャ解析
 
@@ -78,7 +74,7 @@ CI/CD・PowerShell・bash・Python・AI Agent・Remote Lab に適合する。
 ## Secondary
 
 * Remote Lab 管理者
-* CI / AI Agent 開発者
+* CI / AI エージェント開発者
 
 ---
 
@@ -88,14 +84,13 @@ CI/CD・PowerShell・bash・Python・AI Agent・Remote Lab に適合する。
 
 IVI-CLI は既存 VISA ecosystem との互換性を維持する。
 
-内部的には VISA resource string を扱うが、
-ユーザー操作では alias / logical name を優先する。
+内部では VISA リソース文字列を扱う。ユーザー操作ではエイリアスと論理名を優先する。
 
 ---
 
 ## 5.2 Alias / Logical Name
 
-長い VISA resource を：
+長い VISA リソース名を、次のような短い名前に対応付ける。
 
 ```text
 psu1
@@ -103,13 +98,11 @@ scope1
 dmm1
 ```
 
-へマッピング。
-
 ---
 
 ## 5.3 Backend Abstraction
 
-CLIは backend 非依存。
+CLI は特定のバックエンドに依存しない。以下のバックエンドを透過的に利用できる。
 
 ```text
 LocalVisaBackend
@@ -120,8 +113,6 @@ SerialBackend
 FakeBackend
 ReplayBackend
 ```
-
-を透過利用可能。
 
 ---
 
@@ -140,7 +131,7 @@ ivicli
  └─ driver    # IVI driver management
 ```
 
-コマンドを付けずに `ivicli` を起動すると、最上位のヘルプを標準出力に出して終了コード 0 で終わる。存在しないコマンドは usage error で、0 以外で終わる。
+コマンドを指定せずに `ivicli` を起動すると、最上位のヘルプを標準出力に表示し、終了コード 0 で終了する。存在しないコマンドを指定すると、使用方法のエラー（usage error）となり、0 以外の終了コードで終了する。
 
 ---
 
@@ -157,24 +148,21 @@ ivicli visa scan --verbose                         # *IDN? 送信 + 解決した
 ```
 
 現在見えている VISA resource を列挙。発見結果は host ごとにグループ化され、
-1台のデバイスの VXI-11 / HiSLIP / SCPI-RAW アクセス手段がまとまって並ぶ。各
-host は well-known な計測器ポート（4880・5025・および `--port` 指定分）を
-probe し、発見に応答したプロトコルだけでなく受け付ける全プロトコルを表示する。
+1 台のデバイスに対する VXI-11、HiSLIP、SCPI-RAW の各アクセス手段をまとめて表示する。各
+host を well-known な計測器ポート（4880・5025・および `--port` 指定分）で
+probe し、発見に応答したプロトコルだけでなく、その host が受け付ける全プロトコルを表示する。
 
 `--port <n>`（複数指定可）は、broadcast/mDNS に応答しない raw-SOCKET 計測器
 （例：ベンダー固有ポートの Keithley）を見つけるため、ローカルサブネットを
 追加で TCP sweep する。sweep はオプトインで `/24` 以下のサブネットに限定。
-`--subnet`/`--host` で対象を上書き。`--verbose` は各 SOCKET エンドポイントへ
+`--subnet`/`--host` で対象を上書き。`--verbose` は開いている各 SOCKET エンドポイントへ
 `*IDN?` を送り機種名を表示する。
 
 USB 計測器はインストール済みの VISA runtime（VISA.NET 共有コンポーネントと
-その実装）を通じて列挙する。runtime が無い環境では USB のエントリは単に
-結果に現れない。
+その実装）を通じて列挙する。VISA ランタイムがない環境では、USB 計測器は結果に表示されない。
 
-シリアルポートは `ASRL<port>::INSTR` として並び、それを名指すボード番号か、
-どのボードも名指していないポートには登録用の `visa asrl add` の行が付く。
-`--add` はポート名の形で登録する。並ぶのは OS が列挙するポートで、`visa scan` は
-ポートを開かず何も送らないため、並んでいても計測器が応答するとは限らない。
+シリアルポートは `ASRL<port>::INSTR` として一覧に表示する。対応するボードがある場合はボード番号を併記する。対応するボードがない場合は、登録用の `visa asrl add` コマンドを併記する。
+`--add` はポート名の形で登録する。一覧には OS が列挙したポートが表示される。`visa scan` はポートを開かず、何も送信しない。そのため、一覧に表示されたポートで計測器が応答するとは限らない。
 応答は登録した装置への `visa query` で確かめる。
 
 表示例：
@@ -203,11 +191,8 @@ ivicli visa add dmm1 ASRL/dev/ttyUSB0::INSTR --baud 19200 --read-termination cr
 
 VISA resource または scan index から alias を登録する。
 
-シリアルデバイスは回線の設定を `--baud`、`--data-bits`、`--parity`、
-`--stop-bits`、`--flow-control` で受け取り、省いた項目には VISA の既定値
-（9600 8-N-1、フロー制御なし）が使われる。どのデバイスも
-`--read-termination` と `--write-termination`（`lf`、`cr`、`crlf`）を
-受け取り、これらはメッセージの終わりを持たない SOCKET とシリアルで効く。
+シリアルデバイスの回線設定は、`--baud`、`--data-bits`、`--parity`、`--stop-bits`、`--flow-control` で指定する。省略した項目には VISA の既定値（9600 8-N-1、フロー制御なし）が適用される。
+`--read-termination` と `--write-termination`（`lf`、`cr`、`crlf`）は、すべてのデバイスで指定できる。これらの設定は、通信方式自体にメッセージの終端を示す仕組みがない SOCKET とシリアル通信で有効になる。
 
 `MOCK::INSTR` は受け付けない。このリソースのデバイスを登録するのは `mock serve`
 だけである。
@@ -234,8 +219,7 @@ ivicli visa asrl remove 1
 ivicli visa list
 ```
 
-登録済み VISA target 一覧を表示する。シリアルデバイスは回線の設定も、
-終端文字を設定したデバイスはその終端文字も表示する。
+登録済みの VISA ターゲットを一覧表示する。シリアルデバイスについては回線設定も表示する。終端文字が設定されているデバイスについては、その終端文字も表示する。
 
 ---
 
@@ -303,20 +287,20 @@ ivicli visa status
 ivicli visa status psu1
 ```
 
-VISA target の接続状態・応答時間・IDNを表示する。
+VISA ターゲットの接続状態、応答時間、IDN を表示する。
 
 ---
 
 ### visa watch
 
 ```bash
-ivicli visa watch                 # 登録された全 device を 1 秒間隔
+ivicli visa watch                 # 登録された全デバイスを 1 秒間隔
 ivicli visa watch psu1 dmm1 --interval 500
 ivicli visa watch --plain --count 3
 ivicli visa watch --json | jq
 ```
 
-登録された全 device（または指定したサブセット）のオンライン状態・レイテンシ・直近の IDN レスポンスをライブ表示する。既定は Spectre.Console のライブテーブル。`--plain` は CI / ログ取込み向けの ANSI レス・スナップショット、`--json` は 1 tick = 1 NDJSON オブジェクトを stdout に書く。Ctrl+C で終了。
+登録済みの全デバイス、または指定した一部のデバイスについて、オンライン状態、応答時間、直近の IDN 応答をリアルタイムで表示する。既定は Spectre.Console のライブテーブル。`--plain` は CI / ログ取込み向けに ANSI レスのスナップショットを 1 tick ごとに、`--json` は 1 tick = 1 NDJSON オブジェクトを stdout に書く。Ctrl+C で終了。
 
 ---
 
@@ -327,13 +311,13 @@ ivicli visa lint smoke.scpi
 ivicli visa lint smoke.scpi --json | jq
 ```
 
-`.scpi` スクリプトを実行せずに静的解析する。IEEE 488.2 + SCPI Volume 1 の語彙に対する未知のコマンドルートを検出する。v1 はルートレベルの不整合のみ報告。フルコロンパス検証 / パラメータ構文検証はベンダー固有拡張と合わせて延期。終了コード: ファイル IO / パース失敗 → usage error、`Error` レベルの finding があれば generic failure、warning のみは 0。
+`.scpi` スクリプトを実行せずに静的解析する。IEEE 488.2 および SCPI Volume 1 で定義されていないコマンドルートを検出する。v1 はルートレベルの不整合のみ報告。フルコロンパス検証 / パラメータ構文検証は延期。ベンダー固有拡張は対象外。終了コード: ファイル IO / パース失敗 → usage error、`Error` レベルの finding があれば generic failure、warning のみは 0。
 
 ---
 
 ## 6.3 Server Operations
 
-`server` namespace は、ローカル VISA resource を remote instrument gateway として公開・管理する control plane として扱う。
+`server` 名前空間は、リモート計測器ゲートウェイの制御プレーンであり、ローカルの VISA リソースを公開・管理する。
 
 ### server start
 
@@ -385,7 +369,7 @@ ivicli server route list
 ivicli server route add hislip0 psu1
 ```
 
-public instrument endpoint を local device へ紐づける。
+公開する計測器のエンドポイントをローカルデバイスに紐付ける。
 
 ---
 
@@ -419,16 +403,16 @@ ivicli doctor
 
 ### visa traffic capture
 
-`IVICLI_CAPTURE=<path>`（絶対パス、または rolling-log ディレクトリからの相対パス）を設定すると、CLI 全体の backend 操作が UTF-8 NDJSON ファイルにストリームされる。1 行 1 イベントで、`timestamp` / `device` / `op` (`Open` / `Close` / `Write` / `Query` / `Read`) / `data` / `response` / `ok` / `latencyMs` / `error` を含む。環境変数未設定なら null sink（ゼロオーバヘッド）。sink 失敗は飲み込まれ、verb は audit sink の失敗で落ちない。
+`IVICLI_CAPTURE=<path>`（絶対パス、または rolling-log ディレクトリからの相対パス）を設定すると、CLI 全体の backend 操作が UTF-8 NDJSON ファイルにストリームされる。1 行 1 イベントで、`timestamp` / `device` / `op` (`Open` / `Close` / `Write` / `Query` / `Read`) / `data` / `response` / `ok` / `latencyMs` / `error` を含む。環境変数が設定されていない場合は、オーバーヘッドのない null sink を使用する。監査用 sink で発生したエラーは無視するため、コマンドの実行には影響しない。
 
 ---
 
 ## 6.5 Driver / IVI Features
 
-`visa` namespace は VISA transport / SCPI operation を担当する。
+`visa` 名前空間は VISA 通信と SCPI 操作を担当する。
 
 メーカー固有 IVI driver / logical name 操作は
-`driver` / `logical` namespace に分離する。
+`driver` / `logical` 名前空間に分離する。
 
 ---
 
@@ -438,7 +422,7 @@ ivicli doctor
 ivicli driver list
 ```
 
-インストール済み IVI driver を列挙する。
+インストール済みの IVI ドライバを列挙する。
 
 ---
 
@@ -448,14 +432,13 @@ ivicli driver list
 ivicli logical list
 ```
 
-IVI logical name を列挙する。
+IVI 論理名を列挙する。
 
 ---
 
 ## 6.6 Mock Operations
 
-`mock` 名前空間はシナリオを作り（`mock scenario`、`mock scene`、`mock rule`）、
-それを提供する。この節は提供を扱う。
+`mock` 名前空間では、シナリオの作成（`mock scenario`、`mock scene`、`mock rule`）と提供を行う。本節では、シナリオの提供方法を説明する。
 
 ### mock serve
 
@@ -464,22 +447,16 @@ ivicli mock serve my-dmm --type socket
 ivicli mock serve my-dmm --type hislip --port 4881 --alias dmm
 ```
 
-既存のシナリオを 1 つのアドレスで提供し、`server start` と同じくサーバーを
-フォアグラウンドで動かす。リソースが `MOCK::INSTR` のデバイスを登録してシナリオを
-紐付け、そのデバイスへのルートを 1 つ持つサーバーを追加したうえで、名前と、
-クライアントが接続するリソースを表示する。
+既存のシナリオを 1 つのアドレスで提供する。`server start` と同様に、サーバーはフォアグラウンドで動作する。
+リソースが `MOCK::INSTR` のデバイスを登録し、そのデバイスにシナリオを紐付ける。次に、そのデバイスへのルートを 1 つ持つサーバーを追加する。最後に、名前とクライアントの接続先リソースを表示する。
 
 `--type` は `socket`、`hislip`、`vxi11`、`usbip` のいずれか。`--port` の既定値は
 この順に 5025、4880、1024、3240、`--bind` の既定値は `127.0.0.1`。
 `--profile`（`usbtmc` または `cdc-acm`）は `usbip` のルートの USB プロファイルを
-決める。デバイスとサーバーは同じ名前を持ち、その名前は `--alias` の値、省略時は
-`mock-<type>-<port>` になる。
+決める。デバイスとサーバーには同じ名前を使用する。名前には `--alias` の値を使用する。`--alias` を省略した場合は `mock-<type>-<port>` を使用する。
 
-`MOCK::INSTR` には通信経路がない。このリソースのデバイスは、シナリオが紐付いて
-いる間はそのシナリオで応答し、紐付いていなければ開くときに失敗する。そのため
-実機には届かない。同じ名前のデバイスやサーバーがすでにあるときは、`mock serve`
-が登録するものと同じ場合だけ使い回す。違う場合は違う点を示して失敗し、何も
-変えない。サーバーのプロセスが動いている場合も断る。
+`MOCK::INSTR` には通信経路がない。このリソースを使用するデバイスは、シナリオが紐付けられている間、そのシナリオに従って応答する。シナリオが紐付けられていない場合は、デバイスを開く処理が失敗する。そのため、通信が実機に届くことはない。
+同名のデバイスやサーバーがすでに存在する場合は、登録内容が `mock serve` による登録内容と一致するときに限り再利用する。一致しない場合は、相違点を表示して失敗する。この場合、何も変更しない。サーバーのプロセスが稼働中の場合も処理を拒否する。
 
 ---
 
@@ -489,10 +466,13 @@ ivicli mock serve my-dmm --type hislip --port 4881 --alias dmm
 ivicli mock unserve mock-socket-5025
 ```
 
-その名前のデバイスとシナリオの紐付け、同じ名前のサーバーとそのルートを削除する。
-シナリオは残す。デバイスのリソースが `MOCK::INSTR` でない、別のサーバーがその
-デバイスへのルートを持つ、サーバーが `mock serve` の追加しないルートを持つ、
-サーバーが動いている、のいずれかに当たるときは、何も削除せずに失敗する。
+その名前のデバイス、そのデバイスとシナリオの紐付け、同じ名前のサーバーとそのルートを削除する。
+シナリオは残す。以下のいずれかに該当する場合は、何も削除せずに失敗する。
+
+- デバイスのリソースが `MOCK::INSTR` ではない。
+- 別のサーバーがそのデバイスへのルートを持つ。
+- サーバーが `mock serve` では追加されないルートを持つ。
+- サーバーが稼働している。
 
 ---
 
@@ -500,7 +480,7 @@ ivicli mock unserve mock-socket-5025
 
 ## 7.1 Remote Server Strategy
 
-Remote Server は、独自RPCを第一候補にせず、既存 VISA client から利用できる業界標準プロトコルへの互換性を優先する。
+Remote Server は、独自 RPC を第一候補とせず、既存の VISA クライアントから利用できる業界標準プロトコルとの互換性を優先する。
 
 優先順位は以下とする。
 
@@ -513,7 +493,7 @@ Remote Server は、独自RPCを第一候補にせず、既存 VISA client か�
 
 `ivicli server` は、単なる独自 gRPC gateway ではなく、既存 VISA client から TCPIP VISA resource として接続できる remote instrument gateway を目指す。
 
-5 つめの server type である USB/IP device server（§7.7）は、この優先順位の外にある。上の 4 つはいずれも TCPIP resource を開く VISA client を相手にするが、USB/IP export の相手は OS の USB stack であり、LAN の先に見えるのではなく「挿さっている」状態になる。
+5 番目のサーバー種別である USB/IP デバイスサーバー（§7.7）は、この優先順位の対象外とする。上記の 4 種類はいずれも、TCPIP リソースを開く VISA クライアントを対象とする。一方、USB/IP による公開先は OS の USB スタックである。このため、計測器は LAN 経由の接続先としてではなく、USB ポートに直接接続された機器として認識される。
 
 ---
 
@@ -537,7 +517,7 @@ ivicli server serve --protocol hislip
 TCPIP0::192.168.0.50::hislip0::INSTR
 ```
 
-HiSLIP endpoint は、IVI-CLI 内部の device registry と紐づける。
+HiSLIP エンドポイントを IVI-CLI 内部のデバイスレジストリに紐付ける。
 
 例：
 
@@ -558,7 +538,7 @@ device = "psu1"
 
 ## 7.3 VXI-11-compatible Server
 
-VXI-11 はサーバ／クライアント両側を Batch D で実装した。`Vxi11GatewayServer` (サーバ) と `Vxi11Backend` (クライアント) が `create_link` / `device_write` / `device_read` / `device_clear` / `destroy_link` ＋同一ポート上の portmapper GETPORT をサポートする。Abort / Interrupt チャネル、locking、trigger、本来の port-111 portmapper 通信は引き続き未対応。
+Batch D で VXI-11 のサーバー側とクライアント側の両方を実装した。`Vxi11GatewayServer` (サーバー) と `Vxi11Backend` (クライアント) が `create_link` / `device_write` / `device_read` / `device_clear` / `destroy_link` ＋併設の portmapper GETPORT をサポートする。Abort / Interrupt チャネル、locking、trigger、本来の port-111 portmapper 通信は引き続き未対応。
 
 ```bash
 ivicli server start --protocol vxi11
@@ -580,7 +560,7 @@ ivicli server start --protocol socket --port 5025
 TCPIP0::192.168.0.50::5025::SOCKET
 ```
 
-Raw socket は実装が単純だが、locking / SRQ 等の高度な計測器制御は限定的となる。
+Raw socket は実装が容易である。一方、ロックや SRQ などの高度な計測器制御には制限がある。
 
 ---
 
@@ -588,7 +568,7 @@ Raw socket は実装が単純だが、locking / SRQ 等の高度な計測器制�
 
 HiSLIP / VXI-11 / Socket は既存 VISA client 互換のために提供する。
 
-一方で、以下の管理機能は独自 management API として提供する。
+一方、以下の管理機能は独自の管理 API として提供する。
 
 * device registry
 * alias / logical name 管理
@@ -597,19 +577,19 @@ HiSLIP / VXI-11 / Socket は既存 VISA client 互換のために提供する。
 * audit log
 * authentication
 * JSON output
-* AI agent integration
+* AI エージェントとの連携
 
 **Batch I で HTTP JSON として実装済み**。ASP.NET Core minimal API を CLI プロセス内に埋め込む形で動作し、`ivicli api start [--port 8080] [--bind 127.0.0.1]` で起動する。v1 エンドポイント: `GET /v1/{devices,servers,scenarios}` + `GET /v1/devices/{name}/status` + `POST /v1/devices/{name}/{query,write}` + `GET /openapi/v1.json` + `GET /healthz`。v1 は既定で loopback バインド。認証 / server lifecycle 系エンドポイント / scenario import / gRPC は v2。
 
 **Batch J で WebSocket サブプロトコルを追加**: `ws://host:port/v1/devices/{name}/visa` は `{op,scpi}` フレームを受け取り `{event:response|ack|error,...}` を返す。ブラウザ / AI agent ランタイム / ダッシュボード向け。
 
-**Batch K で PAT 認証を追加**: `ivicli api token create` でトークンを生成し、HTTP は `Authorization: Bearer <token>`、WebSocket は `Sec-WebSocket-Protocol: ivi-cli-pat.<token>` で検証する。loopback 以外へバインドする場合は ≥ 1 個のトークン（または `--allow-anonymous` で opt-out）が必須。スコープ / mTLS / 有効期限 / 監査ログは v2。
+**Batch K で PAT 認証を追加**。トークンは `ivicli api token create` で生成する。HTTP では `Authorization: Bearer <token>`、WebSocket では `Sec-WebSocket-Protocol: ivi-cli-pat.<token>` を使用してトークンを検証する。ループバック以外のアドレスにバインドする場合は、トークンが 1 個以上必要である。ただし、`--allow-anonymous` を指定した場合は、この要件を適用しない。スコープ / mTLS / 有効期限 / 監査ログは v2。
 
 ---
 
 ## 7.6 Remote Access from IVI-CLI
 
-IVI-CLI 自身は、標準 VISA resource と管理APIの両方を扱える。
+IVI-CLI 自体は、標準の VISA リソースと管理 API の両方を扱える。
 
 ```bash
 ivicli --server lab visa query psu1 "*IDN?"
@@ -632,7 +612,7 @@ Control Plane:
 
 ## 7.7 USB/IP Device Server
 
-LAN gateway は client の socket までしか届かない。vendor VISA runtime の USB 列挙を経由して計測器に到達するコードや、COM port を開くコードは、そのどれにも触れない。そして実機のないベンチで検証できないのは、まさにそのコードである。`usbip` server はこの隙間を埋める。登録済み device を USB/IP protocol で export し、host 側の USB/IP client が「挿さっている」状態として attach する。OS が列挙し、class driver が bind し、VISA runtime は実機と並べて一覧に出す。
+LAN gateway は client の socket までしか届かない。ベンダーの VISA ランタイムによる USB 列挙を通じて計測器にアクセスするコードも、COM ポートを開くコードも、LAN ゲートウェイを使用しない。実機のない試験環境では、これらのコードを検証できない。`usbip` サーバーは、この制約を解消する。このサーバーは、登録済みのデバイスを USB/IP プロトコルで公開する。ホスト側の USB/IP クライアントは、そのデバイスを物理的に接続された機器として取り込む。OS がデバイスを列挙する。クラスドライバがそのデバイスにバインドされる。VISA ランタイムは実機とともにそのデバイスを一覧表示する。
 
 client は host 自身のツール — Windows なら usbip-win2、Linux ならカーネル内蔵の `vhci-hcd` — であり、IVI-CLI は driver を同梱もインストールもしない。
 
@@ -658,7 +638,7 @@ usbip attach -r <host> -b 1-1
 USB0::0x1209::0x0001::dut::INSTR
 ```
 
-serial number は device alias である。host が複数の export を識別する手掛かりがこれになる。host が何として列挙するかは route の `profile` で決まる。
+シリアル番号にはデバイスのエイリアスを使用する。ホストはこのシリアル番号を使って、公開された複数のデバイスを識別する。ホストがデバイスをどの種類の機器として列挙するかは、ルートの `profile` で決まる。
 
 | Profile | 列挙のされ方 | 到達経路 |
 | --- | --- | --- |
@@ -679,7 +659,7 @@ device = "dut"
 profile = "usbtmc"
 ```
 
-同時に attach できるのは 1 device につき 1 つで、attach 中の 2 本目の import は拒否する。ネットワーク越しの USB/IP は対象外とする。export の想定先は被試験マシン自身であり、既定の bind も loopback である。[ADR 0049](adr/0049-virtual-usb-mock-instrument.md) を参照。
+デバイス 1 台につき、同時に確立できる接続は 1 件に限る。接続中のデバイスに対する追加のインポート要求は拒否する。ネットワーク越しの USB/IP は対象外とする。export の想定先は被試験マシン自身であり、既定の bind も loopback である。[ADR 0049](adr/0049-virtual-usb-mock-instrument.md) を参照。
 
 ---
 
@@ -687,7 +667,7 @@ profile = "usbtmc"
 
 ## 8.1 config.toml
 
-設定ファイルは全OSで XDG-style path を優先する。
+すべての OS で、設定ファイルの保存先には XDG 形式のパスを優先して使用する。
 
 ```text
 ~/.config/ivicli/config.toml
@@ -717,7 +697,7 @@ IVICLI_CONFIG
 
 current device / current server 等の動的 session state は state directory に保存する。
 
-`visa use` は session state を更新し、`visa use --default` は config.toml の defaults を更新する。
+`visa use` はセッション状態を更新する。`visa use --default` は `config.toml` の `defaults` を更新する。
 
 例：
 
@@ -793,7 +773,7 @@ ivicli visa status
 ivicli visa status --json
 ```
 
-CI / AI Agent 向け。
+CI / AI エージェント向け。
 
 ---
 
@@ -862,7 +842,7 @@ logical list
 
 ## 11.3 Alias Naming
 
-device alias / logical name は短く可読性を優先する。
+デバイスのエイリアスと論理名は、短く読みやすいものにする。
 
 推奨例：
 
@@ -945,7 +925,7 @@ Phase 1 では以下を重点的にテストする。
 * JSON output contract
 * error handling
 
-VISA 実機依存部分は `FakeBackend` を優先し、実機テストは integration test として分離する。
+VISA の実機に依存する部分のテストでは、`FakeBackend` を優先して使用する。実機を使用するテストは、結合テストとして分離する。
 
 ---
 
@@ -969,7 +949,7 @@ VISA 実機依存部分は `FakeBackend` を優先し、実機テストは integ
 
 # 14. MVP Scope
 
-## MVPに含める
+## MVP に含める
 
 Phase 1:
 
@@ -980,12 +960,9 @@ Phase 1:
 * visa query/write/read
 * visa status
 * doctor
-* driver list — ローカルの IVI Configuration Store からインストール
-  済み IVI ドライバを列挙。機器は通信できているのにドライ
-  バ DLL が無い / バージョン不一致、といったデバッグで必須。
-* logical list — 同じストアから IVI 論理名を列挙。alias を
-  `visa add` する前にどの論理名がどの driver session に紐付いている
-  か確認するのに使う。
+* driver list — ローカルの IVI Configuration Store からインストール済みの IVI ドライバを列挙する。計測器と通信できるにもかかわらず、ドライバ DLL が見つからない場合やバージョンが一致しない場合のデバッグに欠かせない。
+* logical list — 同じストアから IVI 論理名を列挙する。`visa add` する前に、
+  どの alias がどの driver session に紐付いているか確認するのに使う。
 * config.toml
 * --json
 
@@ -998,24 +975,23 @@ Phase 2:
 
 Phase 3 (オペレータ向け自動化):
 
-* visa script — SCPI コマンド列をファイルから読み込み、write / query /
-  sleep / assert / values を行ごとにアクティブデバイスへ実行する。
-* visa monitor — クエリを一定間隔で繰り返しタイムスタンプ付きで標準出力
-  および構造化ログに流す。中断まで継続。
-* mock scenario record — 実行中の query/write トラフィックをシナリオファイル
-  に追記する。
+* visa script — SCPI コマンド列をファイルから読み込み、アクティブなデバイスに対して write / query / sleep / assert / values を行ごとに実行する。
+* visa monitor — クエリを一定間隔で繰り返し、タイムスタンプ付きの応答を標準出力
+  （および任意で構造化ログ）に流す。中断まで継続。
+* mock scenario record — 実行中の query/write トラフィックを、後で再生するために
+  シナリオファイルに追記する。
 * mock scenario import — NDJSON キャプチャ（IVICLI_CAPTURE の出力）を
-  既存の MockScenario に変換し、`IVICLI_REPLAY` 経由でそのまま再生可能に
-  する。
+  保存された MockScenario に変換し、既存の `IVICLI_REPLAY` の仕組みでそのまま
+  再生可能にする。
 * mock received — デバイスが受信した SCPI 書き込みを IVICLI_CAPTURE トラフィック
-  ログから読み返す。モックを自身の VISA スタック経由で駆動するテストが、
-  どの書き込みが実際に届いたかをアウトオブバンドで確認できる。
-* server log — ゲートウェイのサーバ別構造化ログを tail（follow / レベル
+  ログから読み返す。テスト側の VISA スタックを通じてモックを操作する場合に、
+  実際にどの書き込みが届いたかを別経路で確認できる。
+* server log — ゲートウェイのサーバー別構造化ログを tail（任意で follow / レベル
   フィルタ）。オペレータ向け観測性。
 
 ---
 
-## MVPに含めない
+## MVP に含めない
 
 * GUI
 * Web UI
@@ -1033,10 +1009,10 @@ Phase 3 (オペレータ向け自動化):
 ## Planned
 
 * Web UI
-* AI agent integration
+* AI エージェントとの連携
 
 ---
 
 # 16. UX Philosophy
 
-`IVI-CLI` は SCPI shell ではなく、計測器インフラ運用CLIを目指す。
+`IVI-CLI` は SCPI シェルではなく、計測器インフラの運用を目的とした CLI を目指す。
