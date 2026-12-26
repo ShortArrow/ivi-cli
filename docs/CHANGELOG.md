@@ -70,9 +70,10 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   A reply's 4-byte record marker sized the backend's buffer, so an
   instrument, or anything answering on its address, could announce up to
   2 GiB and make `ivicli` allocate that much before reading a byte of it.
-  A reply longer than 16 MiB plus 4 KiB for headers now fails that
-  operation as a transport error; the backend asks for 4096 bytes per read,
-  so a well-behaved instrument never comes near it.
+  A reply record longer than 64 KiB, or a `device_read` reply carrying
+  more than the 4096 bytes the backend asked for, now fails that operation
+  as a transport error, so a query's answer is held to at most 64 reads of
+  4096 bytes.
 
 - **The SOCKET gateway's debug trace escapes what a client sends.** Control
   characters and the Unicode line separators in a request are written as
