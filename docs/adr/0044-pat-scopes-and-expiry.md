@@ -58,7 +58,7 @@ predictable:
 | `read:devices` | `GET /v1/devices`, `GET /v1/devices/{name}/status` |
 | `read:servers` | `GET /v1/servers` |
 | `read:scenarios` | `GET /v1/scenarios` |
-| `write:scpi` | `POST /v1/devices/{name}/{query,write}`, WebSocket `/v1/devices/{name}/ws` |
+| `write:scpi` | `POST /v1/devices/{name}/{query,write}`, WebSocket `/v1/devices/{name}/visa` |
 
 The mapping lives in `RoutePermissions.RequiredScope(method, path)`
 as a small static table. Future API surface additions register

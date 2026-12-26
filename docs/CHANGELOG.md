@@ -74,6 +74,13 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   session. A record longer than the 16 MiB the gateway advertises as
   `maxRecvSize`, plus 4 KiB for headers, now ends that connection only.
 
+- **The Management API's WebSocket needs the `write:scpi` scope.** A token
+  holding only `read:devices` could open `/v1/devices/{name}/visa` and send
+  SCPI writes and queries through it. The WebSocket now needs `write:scpi`,
+  as `POST …/query` and `POST …/write` do, and a token without it gets 403.
+  A trailing slash (`…/query/`, `…/write/`, `…/visa/`) no longer skips the
+  scope check: routing sent those paths to the same endpoints.
+
 - **The Management API's WebSocket reads a fragmented message as one.**
   A message split across frames got the "fragmented frames are not
   supported" error, and then each of its remaining frames was read as a
