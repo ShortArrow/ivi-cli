@@ -226,14 +226,15 @@ public sealed class HiSlipGatewayServer : IGatewayServer
         var device = route is not null ? config.FindDevice(route.DeviceName) : null;
         if (device is null)
         {
+            var shown = TraceText.Clip(subAddress);
             _logger.LogInformation(
                 "HiSLIP Initialize miss: server {Server} has no route for sub-address {SubAddress}",
                 server.Name.Value,
-                subAddress
+                shown
             );
             await SendFatalAsync(
                 stream,
-                $"no route for sub-address '{subAddress}' on server {server.Name.Value}",
+                $"no route for sub-address '{shown}' on server {server.Name.Value}",
                 ct
             );
             return;
