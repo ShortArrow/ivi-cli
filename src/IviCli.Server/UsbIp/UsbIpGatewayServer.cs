@@ -39,6 +39,13 @@ namespace IviCli.Server.UsbIp;
 public sealed class UsbIpGatewayServer : IGatewayServer
 {
     /// <summary>
+    /// The longest OUT transfer a host may submit, in bytes; a longer one
+    /// ends the attach. Matches the 16 MiB the VXI-11 and HiSLIP gateways
+    /// accept per message.
+    /// </summary>
+    public const int MaxTransferBytes = 16 * 1024 * 1024;
+
+    /// <summary>
     /// <c>idVendor</c> of every exported mock. 0x1209 is the pid.codes
     /// vendor ID, allocated for open-source and test devices; 0x0001
     /// under it is the block's reserved test product, which no shipped
@@ -478,8 +485,9 @@ public sealed class UsbIpGatewayServer : IGatewayServer
     /// The socket half of the event loop: one complete command per
     /// iteration — a header, and for a USBIP_CMD_SUBMIT carrying an OUT
     /// data stage the buffer behind it — posted to the channel and never
-    /// answered here. A cut-short buffer, an end of stream, or a command
-    /// code the protocol has no room for all end the attach, which is
+    /// answered here. A cut-short buffer, an end of stream, an OUT buffer
+    /// longer than <see cref="MaxTransferBytes"/>, or a command code the
+    /// protocol has no room for all end the attach, which is
     /// what completing the channel says.
     /// </summary>
     private async Task ReadCommandsAsync(
@@ -505,6 +513,16 @@ public sealed class UsbIpGatewayServer : IGatewayServer
                 if (command == UsbIpConstants.CmdSubmit)
                 {
                     var submit = UsbIpCodec.ReadCmdSubmit(ref reader);
+                    var announced = UsbIpCodec.CmdSubmitPayloadLength(submit);
+                    if (announced > MaxTransferBytes)
+                    {
+                        _logger.LogWarning(
+                            "USB/IP OUT transfer of {Length} bytes exceeds the maximum {Maximum}; closing connection",
+                            announced,
+                            MaxTransferBytes
+                        );
+                        break;
+                    }
                     var payload = await ReadOutPayloadAsync(stream, submit, ct);
                     if (payload is null)
                     {

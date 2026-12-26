@@ -66,6 +66,13 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **The USB/IP gateway ends an attach whose OUT transfer passes 16 MiB.**
+  A `USBIP_CMD_SUBMIT` sized the gateway's buffer from the length the host
+  announced, so a host that could reach the gateway (only local processes
+  under the default loopback bind) could make it allocate up to 2 GiB per
+  transfer and end every other session with it. A longer OUT transfer now
+  ends that attach only, with a warning in the log.
+
 - **The SOCKET gateway's debug trace escapes what a client sends.** Control
   characters and the Unicode line separators in a request are written as
   `\uXXXX`, so a client cannot start a forged line or send terminal escape

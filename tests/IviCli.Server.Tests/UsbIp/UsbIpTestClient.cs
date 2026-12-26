@@ -136,6 +136,13 @@ internal sealed class UsbIpTestClient : IDisposable
     public uint SubmitBulkOut(byte[] transfer) =>
         Submit(UsbIpConstants.DirOut, endpoint: 1, NoSetup, transfer.Length, transfer);
 
+    /// <summary>
+    /// Queues a bulk OUT submit that announces <paramref name="length"/>
+    /// bytes and carries none of them.
+    /// </summary>
+    public uint SubmitBulkOutAnnouncing(int length) =>
+        Submit(UsbIpConstants.DirOut, endpoint: 1, NoSetup, length, []);
+
     public uint SubmitBulkIn(int bufferLength) =>
         Submit(UsbIpConstants.DirIn, endpoint: 1, NoSetup, bufferLength, []);
 
@@ -182,6 +189,13 @@ internal sealed class UsbIpTestClient : IDisposable
     }
 
     /// <summary>Closes the connection with a reset instead of a FIN.</summary>
+    /// <summary>
+    /// Reads one byte, and returns false when the server has closed the
+    /// connection.
+    /// </summary>
+    public async Task<bool> IsOpenAsync(CancellationToken ct) =>
+        await Stream.ReadAsync(new byte[1], ct) > 0;
+
     public void Abort() => _tcp.Client.Close(0);
 
     public void Dispose()

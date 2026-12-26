@@ -493,6 +493,20 @@ public sealed class UsbIpGatewayServerTests
         recorded.ShouldBeOk().ShouldBe(":VOLT 24.000");
     }
 
+    [Fact]
+    public async Task A_bulk_out_submit_announcing_more_than_the_maximum_ends_the_attach()
+    {
+        await using var bench = await UsbIpBench.StartAsync();
+        var client = await bench.ImportAsync();
+
+        client.SubmitBulkOutAnnouncing(UsbIpGatewayServer.MaxTransferBytes + 1);
+        await client.FlushAsync(bench.Token);
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(bench.Token);
+        cts.CancelAfter(TimeSpan.FromSeconds(5));
+        (await client.IsOpenAsync(cts.Token)).ShouldBeFalse();
+    }
+
     /// <summary>
     /// One round trip on endpoint 0, which is what proves an attach is
     /// live: the import reply alone says only that the server answered.
