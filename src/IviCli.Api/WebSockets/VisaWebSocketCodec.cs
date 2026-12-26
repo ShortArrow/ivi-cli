@@ -14,13 +14,16 @@ public static class VisaWebSocketCodec
 {
     /// <summary>
     /// Decodes a client→server frame. Returns <see langword="null"/>
-    /// on malformed JSON, unknown <c>op</c>, or a missing /
-    /// whitespace-only <c>scpi</c> field. Caller emits a
-    /// <see cref="VisaWebSocketErrorCodes.ProtocolError"/> event in
-    /// that case.
+    /// when the frame is not a request, and sets
+    /// <paramref name="errorCode"/> to the code the caller emits:
+    /// <see cref="VisaWebSocketErrorCodes.MissingScpi"/> when a known
+    /// <c>op</c> has an absent or whitespace-only <c>scpi</c>, and
+    /// <see cref="VisaWebSocketErrorCodes.ProtocolError"/> for
+    /// malformed JSON, an unknown <c>op</c> or a non-string field.
     /// </summary>
-    public static VisaWebSocketRequest? Decode(string frame)
+    public static VisaWebSocketRequest? Decode(string frame, out string errorCode)
     {
+        errorCode = VisaWebSocketErrorCodes.ProtocolError;
         if (string.IsNullOrWhiteSpace(frame))
         {
             return null;
@@ -37,31 +40,36 @@ public static class VisaWebSocketCodec
         using (doc)
         {
             if (
-                !doc.RootElement.TryGetProperty("op", out var opProp)
+                doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty("op", out var opProp)
                 || opProp.ValueKind != JsonValueKind.String
             )
             {
                 return null;
             }
-            if (
-                !doc.RootElement.TryGetProperty("scpi", out var scpiProp)
-                || scpiProp.ValueKind != JsonValueKind.String
-            )
+            var op = opProp.GetString();
+            if (op is not ("query" or "write"))
             {
                 return null;
             }
-            var op = opProp.GetString();
+            if (!doc.RootElement.TryGetProperty("scpi", out var scpiProp))
+            {
+                errorCode = VisaWebSocketErrorCodes.MissingScpi;
+                return null;
+            }
+            if (scpiProp.ValueKind != JsonValueKind.String)
+            {
+                return null;
+            }
             var scpi = scpiProp.GetString();
             if (string.IsNullOrWhiteSpace(scpi))
             {
+                errorCode = VisaWebSocketErrorCodes.MissingScpi;
                 return null;
             }
-            return op switch
-            {
-                "query" => new VisaWebSocketRequest.Query(scpi),
-                "write" => new VisaWebSocketRequest.Write(scpi),
-                _ => null,
-            };
+            return op == "query"
+                ? new VisaWebSocketRequest.Query(scpi)
+                : new VisaWebSocketRequest.Write(scpi);
         }
     }
 
