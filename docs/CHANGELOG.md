@@ -66,6 +66,18 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **The Management API's WebSocket reads a fragmented message as one.**
+  A message split across frames got the "fragmented frames are not
+  supported" error, and then each of its remaining frames was read as a
+  new request and answered with an error of its own, so the replies no
+  longer matched the requests. The whole message is now skipped and gets
+  one error.
+
+- **The WebSocket answers a blank `scpi` with `missing_scpi`.** A `query`
+  or `write` frame whose `scpi` was absent or whitespace got
+  `protocol_error`; it now gets `missing_scpi`, as `POST …/query` and
+  `POST …/write` do and as ADR 0035 says.
+
 - **The SOCKET gateway's debug trace escapes what a client sends.** Control
   characters and the Unicode line separators in a request are written as
   `\uXXXX`, so a client cannot start a forged line or send terminal escape
