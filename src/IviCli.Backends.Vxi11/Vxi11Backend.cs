@@ -29,6 +29,12 @@ namespace IviCli.Backends.Vxi11;
 public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
 {
     /// <summary>
+    /// The <c>requestSize</c> of every device_read: the most data one
+    /// reply may carry (VXI-11 Rev 1.0, B.6.12).
+    /// </summary>
+    public const uint ReadRequestSize = 4096;
+
+    /// <summary>
     /// Fallback TCP port used when no portmapper answers. VXI-11 has no
     /// IANA-assigned core port; this value matches the port ivi-cli's
     /// gateway binds by default for ad-hoc deployments.
@@ -570,7 +576,7 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
                 body =>
                 {
                     body.WriteInt32(session.LinkId);
-                    body.WriteUInt32(4096); // requestSize
+                    body.WriteUInt32(ReadRequestSize);
                     body.WriteUInt32(ioTimeoutMs); // io_timeout
                     body.WriteUInt32(0); // lock_timeout
                     body.WriteInt32(0); // flags
@@ -588,6 +594,12 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
             }
             var reason = reply.ReadInt32();
             var data = reply.ReadOpaque();
+            if (data.Length > ReadRequestSize)
+            {
+                throw new InvalidDataException(
+                    $"device_read returned {data.Length} bytes for a request of {ReadRequestSize}"
+                );
+            }
             assembled.Append(Encoding.ASCII.GetString(data));
             if ((reason & ReadReasonEnd) != 0)
             {

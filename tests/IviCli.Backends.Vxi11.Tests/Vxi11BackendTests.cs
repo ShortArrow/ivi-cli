@@ -108,6 +108,58 @@ public sealed class Vxi11BackendTests
     }
 
     [Fact]
+    public async Task QueryAsync_fails_when_a_read_returns_more_than_it_asked_for()
+    {
+        await using var stub = await StubServer.StartAsync(programmer: session =>
+        {
+            var create = session.ReadCall();
+            session.WriteReply(create.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteInt32(7);
+                writer.WriteUInt32(0);
+                writer.WriteUInt32(16 * 1024 * 1024);
+            });
+            AckInterruptSetup(session);
+
+            var write = session.ReadCall();
+            session.WriteReply(write.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteUInt32(8);
+            });
+
+            var read = session.ReadCall();
+            session.WriteReply(read.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteInt32(ReadReasonEnd);
+                writer.WriteOpaque(new byte[Vxi11Backend.ReadRequestSize + 1]);
+            });
+            session.WaitForHangUp();
+        });
+
+        var backend = new Vxi11Backend(stub.Port);
+        var device = BuildDevice();
+        (await backend.OpenAsync(device, TestContext.Current.CancellationToken)).ShouldBeOk();
+
+        var query = ScpiQuery.From("*IDN?").ShouldBeOk();
+        var result = await backend.QueryAsync(device, query, TestContext.Current.CancellationToken);
+
+        result.ShouldBeError();
+
+        // The stub never answers destroy_link; close only to release the socket.
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        try
+        {
+            await backend
+                .CloseAsync(device, cts.Token)
+                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    [Fact]
     public async Task WriteAsync_returns_failure_when_server_reports_error()
     {
         await using var stub = await StubServer.StartAsync(programmer: session =>

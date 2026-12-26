@@ -11,10 +11,21 @@ namespace IviCli.Backends.Vxi11;
 public static class Vxi11RecordFraming
 {
     /// <summary>
+    /// The longest record <see cref="ReadRecordAsync"/> accepts. A
+    /// device_read reply carries at most
+    /// <see cref="Vxi11Backend.ReadRequestSize"/> bytes of data, and no
+    /// other reply or interrupt call the backend reads comes near this;
+    /// the rest is room for the RPC and XDR headers.
+    /// </summary>
+    public const int MaxRecordBytes = 64 * 1024;
+
+    /// <summary>
     /// Reads one record fragment from <paramref name="stream"/> and
     /// returns its payload (without the 4-byte header). v1 expects every
     /// fragment to carry the LAST_FRAGMENT bit; multi-fragment records
-    /// are rejected with <see cref="NotSupportedException"/>.
+    /// are rejected with <see cref="NotSupportedException"/>, and a record
+    /// longer than <see cref="MaxRecordBytes"/> with
+    /// <see cref="InvalidDataException"/> before its payload is allocated.
     /// </summary>
     public static async Task<byte[]> ReadRecordAsync(Stream stream, CancellationToken ct)
     {
@@ -29,6 +40,12 @@ public static class Vxi11RecordFraming
             );
         }
         var length = (int)(marker & 0x7FFFFFFFu);
+        if (length > MaxRecordBytes)
+        {
+            throw new InvalidDataException(
+                $"VXI-11 reply of {length} bytes exceeds the {MaxRecordBytes}-byte limit"
+            );
+        }
         var payload = new byte[length];
         if (length > 0)
         {

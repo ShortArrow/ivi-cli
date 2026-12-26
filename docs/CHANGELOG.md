@@ -66,6 +66,15 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **The VXI-11 backend refuses an oversized reply before allocating it.**
+  A reply's 4-byte record marker sized the backend's buffer, so an
+  instrument, or anything answering on its address, could announce up to
+  2 GiB and make `ivicli` allocate that much before reading a byte of it.
+  A reply record longer than 64 KiB, or a `device_read` reply carrying
+  more than the 4096 bytes the backend asked for, now fails that operation
+  as a transport error, so a query's answer is held to at most 64 reads of
+  4096 bytes.
+
 - **The SOCKET gateway's debug trace escapes what a client sends.** Control
   characters and the Unicode line separators in a request are written as
   `\uXXXX`, so a client cannot start a forged line or send terminal escape
