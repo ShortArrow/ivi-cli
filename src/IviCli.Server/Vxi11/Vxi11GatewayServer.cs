@@ -1027,7 +1027,7 @@ public sealed class Vxi11GatewayServer : IGatewayServer
         inner.WriteInt32(error);
         inner.WriteInt32(lid);
         inner.WriteUInt32(abortPort); // abortPort, padded to 32-bit
-        inner.WriteUInt32(16 * 1024 * 1024); // maxRecvSize advertised to client
+        inner.WriteUInt32(Vxi11RecordFraming.MaxDataBytes); // maxRecvSize
         await WriteAcceptedReplyAsync(stream, xid, AcceptSuccess, inner.ToArray(), ct);
     }
 
