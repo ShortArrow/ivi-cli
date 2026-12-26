@@ -66,6 +66,14 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **The VXI-11 gateway refuses an oversized record before allocating it.**
+  A client that could reach the gateway (only local processes under the
+  default loopback bind) could send a 4-byte record marker announcing up
+  to 2 GiB, and the gateway allocated that much before reading a byte of
+  it, so a few such connections exhausted its memory and ended every
+  session. A record longer than the 16 MiB the gateway advertises as
+  `maxRecvSize`, plus 4 KiB for headers, now ends that connection only.
+
 - **The Management API's WebSocket needs the `write:scpi` scope.** A token
   holding only `read:devices` could open `/v1/devices/{name}/visa` and send
   SCPI writes and queries through it. The WebSocket now needs `write:scpi`,
