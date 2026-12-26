@@ -200,11 +200,7 @@ public sealed class HiSlipGatewayServer : IGatewayServer
         // LAN device name from the client's VISA resource, e.g.
         // "hislip0", "hislip1"). We use that to multiplex multiple
         // routed devices onto a single TCP port (issue #21).
-        var initPayload = new byte[init.PayloadLength];
-        if (initPayload.Length > 0)
-        {
-            await ReadExactlyAsync(stream, initPayload, ct);
-        }
+        var initPayload = await ReadPayloadAsync(stream, init, ct);
         var subAddress =
             initPayload.Length > 0
                 ? System.Text.Encoding.ASCII.GetString(initPayload).Trim('\0')
@@ -297,11 +293,7 @@ public sealed class HiSlipGatewayServer : IGatewayServer
 
                 if (header.Type is HiSlipMessageType.Data or HiSlipMessageType.DataEnd)
                 {
-                    var payload = new byte[header.PayloadLength];
-                    if (payload.Length > 0)
-                    {
-                        await ReadExactlyAsync(stream, payload, ct);
-                    }
+                    var payload = await ReadPayloadAsync(stream, header, ct);
                     assembled.Append(Encoding.ASCII.GetString(payload));
                     if (header.Type == HiSlipMessageType.DataEnd)
                     {
@@ -336,11 +328,7 @@ public sealed class HiSlipGatewayServer : IGatewayServer
                 }
                 else if (header.Type == HiSlipMessageType.Trigger)
                 {
-                    if (header.PayloadLength > 0)
-                    {
-                        var drain = new byte[header.PayloadLength];
-                        await ReadExactlyAsync(stream, drain, ct);
-                    }
+                    _ = await ReadPayloadAsync(stream, header, ct);
                     using var message = GatewayTelemetry.StartMessage(
                         "hislip",
                         "trigger",
@@ -365,11 +353,7 @@ public sealed class HiSlipGatewayServer : IGatewayServer
                 }
                 else if (header.Type == HiSlipMessageType.VendorTraceContext)
                 {
-                    var payload = new byte[header.PayloadLength];
-                    if (payload.Length > 0)
-                    {
-                        await ReadExactlyAsync(stream, payload, ct);
-                    }
+                    var payload = await ReadPayloadAsync(stream, header, ct);
                     pendingRemote = GatewayTelemetry.ParseRemoteContext(payload);
                 }
                 else if (header.Type == HiSlipMessageType.FatalError)
@@ -398,11 +382,7 @@ public sealed class HiSlipGatewayServer : IGatewayServer
     )
     {
         // Drain async-init payload.
-        if (init.PayloadLength > 0)
-        {
-            var buf = new byte[init.PayloadLength];
-            await ReadExactlyAsync(stream, buf, ct);
-        }
+        _ = await ReadPayloadAsync(stream, init, ct);
 
         // Echo back AsyncInitializeResponse. The message parameter carries
         // the server's protocol version + features (0 in v2).
@@ -439,12 +419,7 @@ public sealed class HiSlipGatewayServer : IGatewayServer
                     break;
                 }
                 var header = HiSlipMessage.ReadHeader(resp);
-                byte[] payload = Array.Empty<byte>();
-                if (header.PayloadLength > 0)
-                {
-                    payload = new byte[header.PayloadLength];
-                    await ReadExactlyAsync(stream, payload, ct);
-                }
+                var payload = await ReadPayloadAsync(stream, header, ct);
 
                 switch (header.Type)
                 {
@@ -761,6 +736,22 @@ public sealed class HiSlipGatewayServer : IGatewayServer
         {
             await stream.WriteAsync(payload, ct);
         }
+    }
+
+    /// <summary>Reads the payload that follows <paramref name="header"/>.</summary>
+    private static async Task<byte[]> ReadPayloadAsync(
+        NetworkStream stream,
+        HiSlipHeader header,
+        CancellationToken ct
+    )
+    {
+        if (header.PayloadLength == 0)
+        {
+            return [];
+        }
+        var payload = new byte[header.PayloadLength];
+        await ReadExactlyAsync(stream, payload, ct);
+        return payload;
     }
 
     private static async Task ReadExactlyAsync(
