@@ -72,7 +72,7 @@ ivicli visa write "OUTP ON"
 # 3. 実機を使わずに記録済みのシナリオを再生
 IVICLI_REPLAY=psu1-smoke ivicli visa query "*IDN?"
 
-# 4. 登録した計測器をライブ表示で監視（Ctrl+C で終了）
+# 4. 登録したすべての計測器をライブ表示で監視（Ctrl+C で終了）
 ivicli visa watch --interval 500
 
 # 5. リモートクライアント用に HiSLIP で公開
