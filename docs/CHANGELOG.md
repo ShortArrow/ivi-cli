@@ -66,6 +66,15 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **The HiSLIP gateway holds a client to the maximum message size it
+  advertises.** A message header's 64-bit length sized the gateway's
+  buffer, and `Data` messages without a `DataEnd` were joined with no
+  limit, so a client that could reach the gateway (only local processes
+  under the default loopback bind) could make it allocate up to 2 GiB per
+  message or grow without bound, and end every other session with it. A
+  message, or a run of `Data` messages, longer than 16 MiB now gets a
+  `FatalError` and ends that connection only.
+
 - **The SOCKET gateway's debug trace escapes what a client sends.** Control
   characters and the Unicode line separators in a request are written as
   `\uXXXX`, so a client cannot start a forged line or send terminal escape
