@@ -121,6 +121,10 @@ public static class VisaWebSocketEndpoint
                 }
                 if (!received.EndOfMessage)
                 {
+                    if (!await SkipRestOfMessageAsync(socket, buffer, ct))
+                    {
+                        return;
+                    }
                     await SendAsync(
                         socket,
                         new VisaWebSocketEvent.Error(
@@ -133,13 +137,13 @@ public static class VisaWebSocketEndpoint
                 }
 
                 var text = Encoding.UTF8.GetString(buffer, 0, received.Count);
-                var request = VisaWebSocketCodec.Decode(text);
+                var request = VisaWebSocketCodec.Decode(text, out var decodeError);
                 if (request is null)
                 {
                     await SendAsync(
                         socket,
                         new VisaWebSocketEvent.Error(
-                            VisaWebSocketErrorCodes.ProtocolError,
+                            decodeError,
                             "frame is not a recognised request shape"
                         ),
                         ct
@@ -283,6 +287,33 @@ public static class VisaWebSocketEndpoint
                 ApiMapping.InternalErrorMessage
             ),
         };
+
+    /// <summary>
+    /// Reads and drops the remaining frames of a message whose first
+    /// frame did not end it, so the next read starts a new message.
+    /// Returns <see langword="false"/> when the client closed the
+    /// socket meanwhile; the close has then been answered.
+    /// </summary>
+    private static async Task<bool> SkipRestOfMessageAsync(
+        WebSocket socket,
+        byte[] buffer,
+        CancellationToken ct
+    )
+    {
+        while (true)
+        {
+            var received = await socket.ReceiveAsync(buffer, ct);
+            if (received.MessageType == WebSocketMessageType.Close)
+            {
+                await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "client closed", ct);
+                return false;
+            }
+            if (received.EndOfMessage)
+            {
+                return true;
+            }
+        }
+    }
 
     private static Task SendAsync(WebSocket socket, VisaWebSocketEvent ev, CancellationToken ct)
     {

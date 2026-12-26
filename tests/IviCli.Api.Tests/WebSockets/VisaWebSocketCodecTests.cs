@@ -10,7 +10,7 @@ public sealed class VisaWebSocketCodecTests
     [Fact]
     public void Decode_query_frame_yields_Query_request()
     {
-        var req = VisaWebSocketCodec.Decode("{\"op\":\"query\",\"scpi\":\"*IDN?\"}");
+        var req = VisaWebSocketCodec.Decode("{\"op\":\"query\",\"scpi\":\"*IDN?\"}", out _);
         var q = req.ShouldBeOfType<VisaWebSocketRequest.Query>();
         q.Scpi.ShouldBe("*IDN?");
     }
@@ -18,7 +18,7 @@ public sealed class VisaWebSocketCodecTests
     [Fact]
     public void Decode_write_frame_yields_Write_request()
     {
-        var req = VisaWebSocketCodec.Decode("{\"op\":\"write\",\"scpi\":\"OUTP ON\"}");
+        var req = VisaWebSocketCodec.Decode("{\"op\":\"write\",\"scpi\":\"OUTP ON\"}", out _);
         var w = req.ShouldBeOfType<VisaWebSocketRequest.Write>();
         w.Scpi.ShouldBe("OUTP ON");
     }
@@ -29,12 +29,21 @@ public sealed class VisaWebSocketCodecTests
     [InlineData("not json")]
     [InlineData("{\"op\":\"unknown\",\"scpi\":\"*IDN?\"}")]
     [InlineData("{\"scpi\":\"*IDN?\"}")]
-    [InlineData("{\"op\":\"query\"}")]
-    [InlineData("{\"op\":\"query\",\"scpi\":\"\"}")]
-    [InlineData("{\"op\":\"query\",\"scpi\":\"  \"}")]
-    public void Decode_returns_null_for_malformed_or_unknown_frames(string frame)
+    [InlineData("{\"op\":\"query\",\"scpi\":42}")]
+    public void Decode_rejects_a_malformed_or_unknown_frame_as_a_protocol_error(string frame)
     {
-        VisaWebSocketCodec.Decode(frame).ShouldBeNull();
+        VisaWebSocketCodec.Decode(frame, out var error).ShouldBeNull();
+        error.ShouldBe(VisaWebSocketErrorCodes.ProtocolError);
+    }
+
+    [Theory]
+    [InlineData("{\"op\":\"query\"}")]
+    [InlineData("{\"op\":\"write\",\"scpi\":\"\"}")]
+    [InlineData("{\"op\":\"query\",\"scpi\":\"  \"}")]
+    public void Decode_rejects_an_absent_or_blank_scpi_as_missing_scpi(string frame)
+    {
+        VisaWebSocketCodec.Decode(frame, out var error).ShouldBeNull();
+        error.ShouldBe(VisaWebSocketErrorCodes.MissingScpi);
     }
 
     [Fact]
