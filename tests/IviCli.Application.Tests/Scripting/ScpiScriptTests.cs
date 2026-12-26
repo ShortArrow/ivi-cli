@@ -45,6 +45,17 @@ public class ScpiScriptTests
         s.Duration.ShouldBe(TimeSpan.FromMilliseconds(250));
     }
 
+    [Fact]
+    public void Parse_reads_bang_sleep_zero_as_a_zero_sleep()
+    {
+        ScpiScript
+            .Parse("!sleep 0")
+            .ShouldBeOk()
+            .Directives.ShouldHaveSingleItem()
+            .ShouldBeOfType<ScpiScriptDirective.Sleep>()
+            .Duration.ShouldBe(TimeSpan.Zero);
+    }
+
     [Theory]
     [InlineData("!sleep -1")]
     [InlineData("!wait 5")]

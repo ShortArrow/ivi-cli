@@ -78,6 +78,23 @@ public sealed class WatchDevicesCommandHandlerTests
     }
 
     [Fact]
+    public async Task HandleAsync_with_zero_MaxIterations_emits_no_tick()
+    {
+        var probe = new RecordingProbe();
+        var handler = new WatchDevicesCommandHandler(Store(Dev("psu1")), probe);
+        var sink = new CollectingSink();
+
+        var result = await handler.HandleAsync(
+            new WatchDevicesCommand(null, TimeSpan.FromMilliseconds(1), MaxIterations: 0),
+            sink,
+            CancellationToken.None
+        );
+
+        result.ShouldBeOk();
+        sink.Ticks.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task HandleAsync_emits_one_tick_per_iteration_up_to_MaxIterations()
     {
         var probe = new RecordingProbe();
