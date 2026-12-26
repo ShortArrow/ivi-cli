@@ -177,6 +177,10 @@ public sealed class HiSlipGatewayServer : IGatewayServer
             // it at Debug so production logs stay clean.
             _logger.LogDebug("HiSLIP probe disconnected without handshake");
         }
+        catch (InvalidDataException ex)
+        {
+            _logger.LogInformation("HiSLIP connection refused: {Reason}", ex.Message);
+        }
         catch (IOException ex) when (PeerAbort.Is(ex, out var socketError))
         {
             _logger.LogInformation("client aborted the connection ({SocketError})", socketError);
@@ -294,6 +298,11 @@ public sealed class HiSlipGatewayServer : IGatewayServer
                 if (header.Type is HiSlipMessageType.Data or HiSlipMessageType.DataEnd)
                 {
                     var payload = await ReadPayloadAsync(stream, header, ct);
+                    var total = (ulong)assembled.Length + (ulong)payload.Length;
+                    if (total > DefaultMaxMessageSize)
+                    {
+                        await RefuseOversizeAsync(stream, total, ct);
+                    }
                     assembled.Append(Encoding.ASCII.GetString(payload));
                     if (header.Type == HiSlipMessageType.DataEnd)
                     {
@@ -738,7 +747,12 @@ public sealed class HiSlipGatewayServer : IGatewayServer
         }
     }
 
-    /// <summary>Reads the payload that follows <paramref name="header"/>.</summary>
+    /// <summary>
+    /// Reads the payload that follows <paramref name="header"/>. A length
+    /// over <see cref="DefaultMaxMessageSize"/>, the maximum the gateway
+    /// advertises, gets a FatalError and ends the connection with
+    /// <see cref="InvalidDataException"/> before anything is allocated.
+    /// </summary>
     private static async Task<byte[]> ReadPayloadAsync(
         NetworkStream stream,
         HiSlipHeader header,
@@ -749,9 +763,29 @@ public sealed class HiSlipGatewayServer : IGatewayServer
         {
             return [];
         }
+        if (header.PayloadLength > DefaultMaxMessageSize)
+        {
+            await RefuseOversizeAsync(stream, header.PayloadLength, ct);
+        }
         var payload = new byte[header.PayloadLength];
         await ReadExactlyAsync(stream, payload, ct);
         return payload;
+    }
+
+    /// <summary>
+    /// Sends a FatalError for a message of <paramref name="length"/> bytes
+    /// and throws, ending the connection.
+    /// </summary>
+    private static async Task RefuseOversizeAsync(
+        NetworkStream stream,
+        ulong length,
+        CancellationToken ct
+    )
+    {
+        var reason =
+            $"message of {length} bytes exceeds the maximum message size {DefaultMaxMessageSize}";
+        await SendFatalAsync(stream, reason, ct);
+        throw new InvalidDataException(reason);
     }
 
     private static async Task ReadExactlyAsync(
