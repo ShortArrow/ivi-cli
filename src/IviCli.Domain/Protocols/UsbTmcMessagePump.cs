@@ -102,6 +102,13 @@ public readonly record struct UsbTmcInRequest(
 /// </summary>
 public sealed class UsbTmcMessagePump
 {
+    /// <summary>
+    /// The default longest message the pump assembles, in bytes: the
+    /// 16 MiB the VXI-11 and HiSLIP gateways accept per message.
+    /// </summary>
+    public const int DefaultMaxMessageBytes = 16 * 1024 * 1024;
+
+    private readonly int _maxMessageBytes;
     private readonly List<byte> _accumulated = [];
     private byte _accumulatingBTag;
     private byte _previousBTag;
@@ -123,11 +130,21 @@ public sealed class UsbTmcMessagePump
     public bool IsAccumulating => _accumulated.Count > 0 || _accumulatingBTag != NoBTag;
 
     /// <summary>
+    /// A pump that assembles messages of up to
+    /// <paramref name="maxMessageBytes"/> bytes.
+    /// </summary>
+    public UsbTmcMessagePump(int maxMessageBytes = DefaultMaxMessageBytes)
+    {
+        _maxMessageBytes = maxMessageBytes;
+    }
+
+    /// <summary>
     /// Feeds one bulk-OUT transfer through the exchange.
     ///
     /// A malformed header — broken <c>bTagInverse</c>, reserved
     /// <c>bTag</c>, a <c>TransferSize</c> the transfer does not carry —
-    /// is reported as <see cref="UsbTmcBulkOutOutcome.Rejected"/> rather
+    /// and a message that would grow past the maximum, whose bytes are
+    /// then dropped, are reported as <see cref="UsbTmcBulkOutOutcome.Rejected"/> rather
     /// than thrown, because the caller's answer to it is a stalled
     /// endpoint, not an error path.
     /// </summary>
@@ -236,6 +253,15 @@ public sealed class UsbTmcMessagePump
         if (_accumulatingBTag == NoBTag)
         {
             _accumulatingBTag = message.BTag;
+        }
+
+        if (_accumulated.Count + message.Payload.Length > _maxMessageBytes)
+        {
+            _accumulated.Clear();
+            _accumulatingBTag = NoBTag;
+            return UsbTmcBulkOutResult.Rejected(
+                $"USBTMC message exceeds the maximum of {_maxMessageBytes} bytes"
+            );
         }
 
         _accumulated.AddRange(message.Payload);

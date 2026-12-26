@@ -39,6 +39,19 @@ namespace IviCli.Server.UsbIp;
 public sealed class UsbIpGatewayServer : IGatewayServer
 {
     /// <summary>
+    /// The longest OUT transfer a host may submit, in bytes; a longer one
+    /// ends the attach. Matches the 16 MiB the VXI-11 and HiSLIP gateways
+    /// accept per message.
+    /// </summary>
+    public const int MaxTransferBytes = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// Commands and service requests an attach may hold before the reader
+    /// waits for the loop to take one.
+    /// </summary>
+    private const int EventQueueCapacity = 4;
+
+    /// <summary>
     /// <c>idVendor</c> of every exported mock. 0x1209 is the pid.codes
     /// vendor ID, allocated for open-source and test devices; 0x0001
     /// under it is the block's reserved test product, which no shipped
@@ -449,7 +462,9 @@ public sealed class UsbIpGatewayServer : IGatewayServer
 
         var session = export.CreateSession();
         using var attach = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var events = Channel.CreateUnbounded<DeviceEvent>();
+        // Bounded so that a host submitting faster than the backend answers
+        // waits on the socket instead of queueing OUT data in memory.
+        var events = Channel.CreateBounded<DeviceEvent>(EventQueueCapacity);
         var commands = Task.Run(
             () => ReadCommandsAsync(stream, events.Writer, attach.Token),
             attach.Token
@@ -478,8 +493,9 @@ public sealed class UsbIpGatewayServer : IGatewayServer
     /// The socket half of the event loop: one complete command per
     /// iteration — a header, and for a USBIP_CMD_SUBMIT carrying an OUT
     /// data stage the buffer behind it — posted to the channel and never
-    /// answered here. A cut-short buffer, an end of stream, or a command
-    /// code the protocol has no room for all end the attach, which is
+    /// answered here. A cut-short buffer, an end of stream, an OUT buffer
+    /// longer than <see cref="MaxTransferBytes"/>, or a command code the
+    /// protocol has no room for all end the attach, which is
     /// what completing the channel says.
     /// </summary>
     private async Task ReadCommandsAsync(
@@ -505,16 +521,29 @@ public sealed class UsbIpGatewayServer : IGatewayServer
                 if (command == UsbIpConstants.CmdSubmit)
                 {
                     var submit = UsbIpCodec.ReadCmdSubmit(ref reader);
+                    var announced = UsbIpCodec.CmdSubmitPayloadLength(submit);
+                    if (announced > MaxTransferBytes)
+                    {
+                        _logger.LogWarning(
+                            "USB/IP OUT transfer of {Length} bytes exceeds the maximum {Maximum}; closing connection",
+                            announced,
+                            MaxTransferBytes
+                        );
+                        break;
+                    }
                     var payload = await ReadOutPayloadAsync(stream, submit, ct);
                     if (payload is null)
                     {
                         break;
                     }
-                    events.TryWrite(new DeviceEvent.Submitted(submit, payload));
+                    await events.WriteAsync(new DeviceEvent.Submitted(submit, payload), ct);
                 }
                 else if (command == UsbIpConstants.CmdUnlink)
                 {
-                    events.TryWrite(new DeviceEvent.Unlinked(UsbIpCodec.ReadCmdUnlink(ref reader)));
+                    await events.WriteAsync(
+                        new DeviceEvent.Unlinked(UsbIpCodec.ReadCmdUnlink(ref reader)),
+                        ct
+                    );
                 }
                 else
                 {
@@ -571,12 +600,16 @@ public sealed class UsbIpGatewayServer : IGatewayServer
         {
             await foreach (var request in backend.ServiceRequestStream(device, ct))
             {
-                events.TryWrite(new DeviceEvent.ServiceRequested(request.StatusByte));
+                await events.WriteAsync(new DeviceEvent.ServiceRequested(request.StatusByte), ct);
             }
         }
         catch (OperationCanceledException)
         {
             // The attach is being torn down.
+        }
+        catch (ChannelClosedException)
+        {
+            // The socket half ended the attach first.
         }
         catch (Exception ex)
         {
@@ -1410,11 +1443,21 @@ public sealed class UsbIpGatewayServer : IGatewayServer
         }
 
         /// <summary>
-        /// A stream has no framing to reject, so every transfer is taken;
-        /// one may close several lines, or none.
+        /// A stream has no framing to reject, so a transfer is taken unless
+        /// it grows a line past the pump's maximum; one may close several
+        /// lines, or none.
         /// </summary>
-        public override BulkOutOutcome SubmitBulkOut(byte[] transfer) =>
-            BulkOutOutcome.Accepted(_pump.SubmitBulkOut(transfer));
+        public override BulkOutOutcome SubmitBulkOut(byte[] transfer)
+        {
+            try
+            {
+                return BulkOutOutcome.Accepted(_pump.SubmitBulkOut(transfer));
+            }
+            catch (InvalidDataException tooLong)
+            {
+                return BulkOutOutcome.Rejected(tooLong.Message);
+            }
+        }
 
         public override void SupplyResponse(byte[] response) => _pump.SupplyResponse(response);
 

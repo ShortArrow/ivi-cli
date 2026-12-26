@@ -329,6 +329,30 @@ public sealed class UsbTmcMessagePumpTests
         result.Outcome.ShouldBe(UsbTmcBulkOutOutcome.Rejected);
     }
 
+    [Fact]
+    public void A_message_growing_past_the_maximum_over_several_transfers_is_rejected_and_dropped()
+    {
+        var pump = new UsbTmcMessagePump(maxMessageBytes: 8);
+
+        pump.SubmitBulkOut(Out(bTag: 1, endOfMessage: false, "12345"))
+            .Outcome.ShouldBe(UsbTmcBulkOutOutcome.Accumulated);
+        var over = pump.SubmitBulkOut(Out(bTag: 2, endOfMessage: false, "6789"));
+
+        over.Outcome.ShouldBe(UsbTmcBulkOutOutcome.Rejected);
+        pump.IsAccumulating.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_message_at_the_maximum_completes()
+    {
+        var pump = new UsbTmcMessagePump(maxMessageBytes: 8);
+
+        pump.SubmitBulkOut(Out(bTag: 1, endOfMessage: false, "1234"));
+        var result = pump.SubmitBulkOut(Out(bTag: 2, endOfMessage: true, "5678"));
+
+        result.Outcome.ShouldBe(UsbTmcBulkOutOutcome.MessageComplete);
+    }
+
     private static byte[] Out(byte bTag, bool endOfMessage, string content) =>
         UsbTmcCodec.WriteDevDepMsgOut(
             new UsbTmcDevDepMsgOut(bTag, endOfMessage, Encoding.ASCII.GetBytes(content))
