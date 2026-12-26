@@ -18,6 +18,7 @@ public sealed class SocketSweepTargetsTests
     [InlineData("10.0.0.0/8", "10.0.0.0", 8)]
     [InlineData("192.168.3.128/25", "192.168.3.128", 25)]
     [InlineData("192.168.3.10/32", "192.168.3.10", 32)]
+    [InlineData("10.1.2.3/0", "0.0.0.0", 0)]
     public void TryParseCidr_accepts_valid_cidr(string cidr, string network, int prefix)
     {
         var parsed = SocketSweepTargets.TryParseCidr(cidr);
