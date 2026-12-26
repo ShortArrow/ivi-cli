@@ -401,6 +401,21 @@ public sealed class DeviceTimeoutBackendFactoryTests
         await listening.WaitAsync(Guard, TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    [Spec(Standard.Adr, "0053 §4")]
+    public async Task Opening_a_device_with_a_long_timeout_is_not_cut_at_five_seconds()
+    {
+        var device = Dev(8000);
+        var (backend, inner, time) = Build(device);
+        inner.StallOpens = true;
+
+        var pending = backend.OpenAsync(device, CancellationToken.None);
+        time.Advance(TimeSpan.FromMilliseconds(6000));
+        await Task.WhenAny(pending, Task.Delay(200, TestContext.Current.CancellationToken));
+
+        pending.IsCompleted.ShouldBeFalse();
+    }
+
     private static Task Listen(
         IIviBackend backend,
         Device device,
