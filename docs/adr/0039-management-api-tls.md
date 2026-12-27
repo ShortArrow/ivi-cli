@@ -90,7 +90,7 @@ them (the TLS handshake happens before any HTTP routing).
 
 When Kestrel listens with HTTPS, WebSocket upgrades arrive over
 `wss://` automatically. No additional config; existing WebSocket
-endpoints (`/v1/devices/{name}/ws`) work the same way clients just
+endpoints (`/v1/devices/{name}/visa`) work the same way clients just
 use `wss://` instead of `ws://`.
 
 ### 7. Loopback gate (ADR 0036 §4) is unchanged
