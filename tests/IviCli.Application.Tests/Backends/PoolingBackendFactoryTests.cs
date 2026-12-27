@@ -296,6 +296,62 @@ public sealed class PoolingBackendFactoryTests
         logger.Entries.ShouldNotContain(e => e.Message.Contains("waiting"));
     }
 
+    [Fact]
+    public async Task A_zero_idle_timeout_never_sweeps_a_pooled_backend()
+    {
+        var fake = new FakeBackend();
+        var time = new FakeTimeProvider();
+        await using var pool = new PoolingBackendFactory(
+            new FakeBackendFactory(fake),
+            DefaultPool(idle: TimeSpan.Zero),
+            time
+        );
+
+        await OpenCloseAsync(pool, Dev("dut"));
+        time.Advance(TimeSpan.FromSeconds(10));
+
+        pool.CachedEntryCount.ShouldBe(1);
+        fake.CloseCountFor(Dev("dut").Name).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Zero_max_devices_keeps_every_device_pooled()
+    {
+        var fake = new FakeBackend();
+        var time = new FakeTimeProvider();
+        await using var pool = new PoolingBackendFactory(
+            new FakeBackendFactory(fake),
+            DefaultPool(max: 0),
+            time
+        );
+
+        await OpenCloseAsync(pool, Dev("a"));
+        time.Advance(TimeSpan.FromSeconds(1));
+        await OpenCloseAsync(pool, Dev("b"));
+
+        pool.CachedEntryCount.ShouldBe(2);
+        fake.CloseCountFor(Dev("a").Name).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task An_entry_idle_for_exactly_the_idle_timeout_is_kept()
+    {
+        var fake = new FakeBackend();
+        var time = new FakeTimeProvider();
+        await using var pool = new PoolingBackendFactory(
+            new FakeBackendFactory(fake),
+            DefaultPool(idle: TimeSpan.FromSeconds(4)),
+            time
+        );
+
+        await OpenCloseAsync(pool, Dev("dut"));
+        // Sweeps run every 2 s, so one fires exactly 4 s after the last use.
+        time.Advance(TimeSpan.FromSeconds(4));
+
+        pool.CachedEntryCount.ShouldBe(1);
+        fake.CloseCountFor(Dev("dut").Name).ShouldBe(0);
+    }
+
     private static async Task OpenCloseAsync(PoolingBackendFactory pool, Device device)
     {
         var backend = pool.CreateFor(device).ShouldBeOk();
