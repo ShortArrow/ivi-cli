@@ -155,6 +155,58 @@ public sealed class VisaWebSocketEndpointTests
     }
 
     [Fact]
+    public async Task A_blank_scpi_emits_missing_scpi()
+    {
+        var doc = ConfigDocument.Empty.AddDevice(Dev("psu1")).ShouldBeOk();
+        await using var host = await ApiTestHost.StartAsync(doc);
+        var ws = host.Server.CreateWebSocketClient();
+        using var socket = await ws.ConnectAsync(
+            new Uri("ws://localhost/v1/devices/psu1/visa"),
+            TestContext.Current.CancellationToken
+        );
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        await SendAsync(socket, "{\"op\":\"write\",\"scpi\":\" \"}", cts.Token);
+        using var reply = await ReceiveAsync(socket, cts.Token);
+
+        reply.RootElement.GetProperty("code").GetString().ShouldBe("missing_scpi");
+    }
+
+    [Fact]
+    public async Task A_fragmented_message_gets_one_error_and_the_next_message_is_read_whole()
+    {
+        var doc = ConfigDocument.Empty.AddDevice(Dev("psu1")).ShouldBeOk();
+        var backend = new FakeBackend();
+        backend.RespondToQuery(DeviceName.From("psu1").ShouldBeOk(), "*IDN?", "ACME,PSU,1,1.0");
+        await using var host = await ApiTestHost.StartAsync(doc, backend);
+        var ws = host.Server.CreateWebSocketClient();
+        using var socket = await ws.ConnectAsync(
+            new Uri("ws://localhost/v1/devices/psu1/visa"),
+            TestContext.Current.CancellationToken
+        );
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        await socket.SendAsync(
+            Encoding.UTF8.GetBytes("{\"op\":\"query\","),
+            WebSocketMessageType.Text,
+            endOfMessage: false,
+            cts.Token
+        );
+        await socket.SendAsync(
+            Encoding.UTF8.GetBytes("\"scpi\":\"*IDN?\"}"),
+            WebSocketMessageType.Text,
+            endOfMessage: true,
+            cts.Token
+        );
+        using var rejected = await ReceiveAsync(socket, cts.Token);
+        await SendAsync(socket, "{\"op\":\"query\",\"scpi\":\"*IDN?\"}", cts.Token);
+        using var reply = await ReceiveAsync(socket, cts.Token);
+
+        rejected.RootElement.GetProperty("code").GetString().ShouldBe("protocol_error");
+        reply.RootElement.GetProperty("event").GetString().ShouldBe("response");
+    }
+
+    [Fact]
     public async Task Unknown_device_emits_error_event_and_closes()
     {
         await using var host = await ApiTestHost.StartAsync(ConfigDocument.Empty);
