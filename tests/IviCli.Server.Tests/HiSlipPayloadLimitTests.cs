@@ -61,6 +61,160 @@ public sealed class HiSlipPayloadLimitTests
         (await ReadHeaderAsync(stream)).Type.ShouldBe(HiSlipMessageType.FatalError);
     }
 
+    [Fact]
+    public async Task Data_fragments_that_sum_to_exactly_the_maximum_pass_the_size_check()
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var client = await gateway.ConnectAsync();
+        var stream = await InitializeAsync(gateway, client);
+        var query = Encoding.ASCII.GetBytes("*IDN?\n");
+        var pad = Spaces((int)Max - query.Length);
+
+        await SendAsync(stream, HiSlipMessageType.Data, 0, pad);
+        await SendAsync(stream, HiSlipMessageType.DataEnd, 1, query);
+
+        (await ReadReplyTextAsync(stream)).ShouldNotContain("maximum message size");
+    }
+
+    [Fact]
+    public async Task A_single_DataEnd_of_exactly_the_maximum_passes_the_size_check()
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var client = await gateway.ConnectAsync();
+        var stream = await InitializeAsync(gateway, client);
+        var message = Spaces((int)Max);
+        "*IDN?\n"u8.CopyTo(message.AsSpan(message.Length - 6));
+
+        await SendAsync(stream, HiSlipMessageType.DataEnd, 0, message);
+
+        (await ReadReplyTextAsync(stream)).ShouldNotContain("maximum message size");
+    }
+
+    [Fact]
+    public async Task A_single_DataEnd_one_byte_over_the_maximum_gets_a_FatalError()
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var client = await gateway.ConnectAsync();
+        var stream = await InitializeAsync(gateway, client);
+
+        await SendHeaderAsync(stream, HiSlipMessageType.DataEnd, 0, Max + 1);
+
+        (await ReadHeaderAsync(stream)).Type.ShouldBe(HiSlipMessageType.FatalError);
+    }
+
+    [Fact]
+    public async Task Data_fragments_one_byte_over_the_maximum_get_a_FatalError()
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var client = await gateway.ConnectAsync();
+        var stream = await InitializeAsync(gateway, client);
+
+        await SendAsync(stream, HiSlipMessageType.Data, 0, Spaces((int)Max));
+        await SendAsync(stream, HiSlipMessageType.DataEnd, 1, "\n"u8.ToArray());
+
+        (await ReadHeaderAsync(stream)).Type.ShouldBe(HiSlipMessageType.FatalError);
+    }
+
+    [Fact]
+    public async Task A_length_of_ulong_max_gets_a_FatalError()
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var client = await gateway.ConnectAsync();
+        var stream = await InitializeAsync(gateway, client);
+        await SendAsync(stream, HiSlipMessageType.Data, 0, Spaces(16));
+
+        await SendHeaderAsync(stream, HiSlipMessageType.DataEnd, 1, ulong.MaxValue);
+
+        (await ReadHeaderAsync(stream)).Type.ShouldBe(HiSlipMessageType.FatalError);
+    }
+
+    [Fact]
+    public async Task An_AsyncInitialize_payload_over_the_maximum_gets_a_FatalError()
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var client = await gateway.ConnectAsync();
+        var stream = client.GetStream();
+
+        await SendHeaderAsync(stream, HiSlipMessageType.AsyncInitialize, 0, Max + 1);
+
+        (await ReadHeaderAsync(stream)).Type.ShouldBe(HiSlipMessageType.FatalError);
+    }
+
+    [Fact]
+    public async Task An_async_channel_message_over_the_maximum_gets_a_FatalError()
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var client = await gateway.ConnectAsync();
+        var stream = client.GetStream();
+        await SendHeaderAsync(stream, HiSlipMessageType.AsyncInitialize, 0, 0);
+        (await ReadHeaderAsync(stream)).Type.ShouldBe(HiSlipMessageType.AsyncInitializeResponse);
+
+        await SendHeaderAsync(stream, HiSlipMessageType.AsyncLock, 0, Max + 1);
+
+        (await ReadHeaderAsync(stream)).Type.ShouldBe(HiSlipMessageType.FatalError);
+    }
+
+    [Fact]
+    public async Task A_zero_length_DataEnd_leaves_the_session_answering()
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var client = await gateway.ConnectAsync();
+        var stream = await InitializeAsync(gateway, client);
+
+        await SendHeaderAsync(stream, HiSlipMessageType.DataEnd, 0, 0);
+        await SendAsync(stream, HiSlipMessageType.DataEnd, 1, "*IDN?\n"u8.ToArray());
+
+        var reply = await ReadHeaderAsync(stream);
+        reply.Type.ShouldBe(HiSlipMessageType.DataEnd);
+    }
+
+    /// <summary>
+    /// Reads the next message's payload as text. A message at the limit is
+    /// still refused by the SCPI layer as too long a command, so the
+    /// size check is told apart by the FatalError's reason.
+    /// </summary>
+    private static async Task<string> ReadReplyTextAsync(NetworkStream stream)
+    {
+        var header = await ReadHeaderAsync(stream);
+        var payload = new byte[header.PayloadLength];
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await stream.ReadExactlyAsync(payload, cts.Token);
+        return Encoding.ASCII.GetString(payload);
+    }
+
+    private static byte[] Spaces(int length)
+    {
+        var bytes = new byte[length];
+        Array.Fill(bytes, (byte)' ');
+        return bytes;
+    }
+
+    private static async Task<NetworkStream> InitializeAsync(Gateway gateway, TcpClient client)
+    {
+        var stream = client.GetStream();
+        var subAddress = Encoding.ASCII.GetBytes("hislip0");
+        await SendHeaderAsync(
+            stream,
+            HiSlipMessageType.Initialize,
+            0x01000000,
+            (ulong)subAddress.Length
+        );
+        await stream.WriteAsync(subAddress, gateway.Token);
+        (await ReadHeaderAsync(stream)).Type.ShouldBe(HiSlipMessageType.InitializeResponse);
+        return stream;
+    }
+
+    private static async Task SendAsync(
+        NetworkStream stream,
+        HiSlipMessageType type,
+        uint parameter,
+        byte[] payload
+    )
+    {
+        await SendHeaderAsync(stream, type, parameter, (ulong)payload.Length);
+        await stream.WriteAsync(payload);
+    }
+
     private static async Task SendHeaderAsync(
         NetworkStream stream,
         HiSlipMessageType type,

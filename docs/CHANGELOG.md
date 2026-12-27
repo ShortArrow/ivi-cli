@@ -74,7 +74,7 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   message or grow without bound, and end every other session with it. A
   message, or a run of `Data` messages, longer than 16 MiB now gets a
   `FatalError` and ends that connection only.
-||||||| 160daa0
+
 - **The VXI-11 gateway refuses an oversized record before allocating it.**
   A client that could reach the gateway (only local processes under the
   default loopback bind) could send a 4-byte record marker announcing up
