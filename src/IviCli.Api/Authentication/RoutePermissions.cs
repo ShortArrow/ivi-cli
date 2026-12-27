@@ -29,6 +29,9 @@ public static class RoutePermissions
     /// </summary>
     public static string? RequiredScope(string method, string path)
     {
+        // Routing ignores a trailing slash, so `/query/` reaches the
+        // `/query` endpoint; match it as that endpoint.
+        path = path.TrimEnd('/');
         if (string.IsNullOrEmpty(path))
         {
             return null;
@@ -39,7 +42,7 @@ public static class RoutePermissions
             && (
                 path.EndsWith("/query", StringComparison.OrdinalIgnoreCase)
                 || path.EndsWith("/write", StringComparison.OrdinalIgnoreCase)
-                || path.EndsWith("/ws", StringComparison.OrdinalIgnoreCase)
+                || path.EndsWith("/visa", StringComparison.OrdinalIgnoreCase)
             )
         )
         {
