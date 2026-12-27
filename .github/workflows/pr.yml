@@ -52,6 +52,17 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
         run: bash .github/scripts/docs-follow.sh "$BASE" "$HEAD" "$TITLE"
 
+  conflict-markers:
+    name: no conflict markers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rules of the check
+        run: bash .github/scripts/conflict-markers.test.sh
+      - name: No tracked file holds a conflict marker
+        run: bash .github/scripts/conflict-markers.sh
+
   version-changelog-sync:
     name: version / CHANGELOG sync
     runs-on: ubuntu-latest
