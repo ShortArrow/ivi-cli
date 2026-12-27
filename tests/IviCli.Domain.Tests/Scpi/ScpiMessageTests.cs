@@ -131,4 +131,15 @@ public sealed class ScpiMessageTests
     public void From_rejects_a_text_with_neither_a_query_header_nor_a_final_question_mark(
         string text
     ) => ScpiQuery.From(text).ShouldBeError();
+
+    [Theory]
+    [InlineData("MMEM:DATA #", "MMEM:DATA #")]
+    [InlineData("#2a ", "#2a")]
+    public void TrimEnd_reads_a_hash_that_starts_no_valid_block_as_plain_text(
+        string text,
+        string expected
+    )
+    {
+        ScpiMessage.TrimEnd(text).ShouldBe(expected);
+    }
 }
