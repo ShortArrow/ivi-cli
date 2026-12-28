@@ -119,7 +119,7 @@ public sealed class DeviceTimeoutBackendFactoryTests
 
         var pending = backend.QueryAsync(device, Idn, CancellationToken.None);
         time.Advance(TimeSpan.FromMilliseconds(300));
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await Until(() => inner.Calls.Contains("close"));
         pending.IsCompleted.ShouldBeFalse();
         time.Advance(TimeSpan.FromMilliseconds(300));
 
@@ -357,6 +357,7 @@ public sealed class DeviceTimeoutBackendFactoryTests
 
         var pending = backend.QueryAsync(device, Idn, CancellationToken.None);
         time.Advance(TimeSpan.FromMilliseconds(300));
+        await Until(() => inner.Calls.Contains("close"));
         await Task.Delay(100, TestContext.Current.CancellationToken);
 
         listening.IsCompleted.ShouldBeFalse();
