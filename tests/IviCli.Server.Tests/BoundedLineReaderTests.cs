@@ -47,10 +47,17 @@ public sealed class BoundedLineReaderTests
     [Fact]
     public async Task A_line_with_no_end_over_the_maximum_is_refused_without_waiting_for_the_end()
     {
-        var reader = Over(new string('x', 17));
+        var pipe = new System.IO.Pipelines.Pipe();
+        await pipe.Writer.WriteAsync(
+            Encoding.UTF8.GetBytes(new string('x', 17)),
+            TestContext.Current.CancellationToken
+        );
+        var reader = new BoundedLineReader(new StreamReader(pipe.Reader.AsStream()), 16);
 
         await Should.ThrowAsync<InvalidDataException>(() =>
-            reader.ReadLineAsync(TestContext.Current.CancellationToken)
+            reader
+                .ReadLineAsync(TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
         );
     }
 }
