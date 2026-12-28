@@ -168,6 +168,74 @@ public sealed class HiSlipPayloadLimitTests
         reply.Type.ShouldBe(HiSlipMessageType.DataEnd);
     }
 
+    [Fact]
+    public async Task A_single_message_over_the_maximum_ends_the_connection()
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var client = await gateway.ConnectAsync();
+        var stream = await InitializeAsync(gateway, client);
+
+        await SendHeaderAsync(stream, HiSlipMessageType.DataEnd, 0, Max + 1);
+
+        await ShouldGetFatalErrorThenEndOfStreamAsync(stream);
+    }
+
+    [Fact]
+    public async Task Data_fragments_over_the_maximum_end_the_connection()
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var client = await gateway.ConnectAsync();
+        var stream = await InitializeAsync(gateway, client);
+
+        await SendAsync(stream, HiSlipMessageType.Data, 0, Spaces((int)Max));
+        await SendAsync(stream, HiSlipMessageType.DataEnd, 1, "\n"u8.ToArray());
+
+        await ShouldGetFatalErrorThenEndOfStreamAsync(stream);
+    }
+
+    [Theory]
+    [InlineData(ulong.MaxValue)]
+    [InlineData(2UL * 1024 * 1024 * 1024)]
+    public async Task A_huge_length_is_refused_before_any_payload_byte_is_sent(ulong length)
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var client = await gateway.ConnectAsync();
+        var stream = await InitializeAsync(gateway, client);
+
+        await SendHeaderAsync(stream, HiSlipMessageType.DataEnd, 0, length);
+
+        await ShouldGetFatalErrorThenEndOfStreamAsync(stream);
+    }
+
+    [Fact]
+    public async Task Another_client_keeps_answering_after_one_is_cut()
+    {
+        await using var gateway = await Gateway.StartAsync();
+        using var other = await gateway.ConnectAsync();
+        var otherStream = await InitializeAsync(gateway, other);
+        using var client = await gateway.ConnectAsync();
+        var stream = await InitializeAsync(gateway, client);
+
+        await SendHeaderAsync(stream, HiSlipMessageType.DataEnd, 0, Max + 1);
+        await ShouldGetFatalErrorThenEndOfStreamAsync(stream);
+
+        await SendAsync(otherStream, HiSlipMessageType.DataEnd, 0, "*IDN?\n"u8.ToArray());
+        (await ReadHeaderAsync(otherStream)).Type.ShouldBe(HiSlipMessageType.DataEnd);
+    }
+
+    /// <summary>
+    /// Reads the FatalError and its reason, then expects the gateway to
+    /// close the stream: a read returning no bytes, not a timeout.
+    /// </summary>
+    private static async Task ShouldGetFatalErrorThenEndOfStreamAsync(NetworkStream stream)
+    {
+        var header = await ReadHeaderAsync(stream);
+        header.Type.ShouldBe(HiSlipMessageType.FatalError);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await stream.ReadExactlyAsync(new byte[header.PayloadLength], cts.Token);
+        (await stream.ReadAsync(new byte[1], cts.Token)).ShouldBe(0);
+    }
+
     /// <summary>
     /// Reads the next message's payload as text. A message at the limit is
     /// still refused by the SCPI layer as too long a command, so the
