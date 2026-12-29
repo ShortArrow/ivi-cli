@@ -15,10 +15,12 @@ public sealed class BoundedLineReader
     private readonly int _maxChars;
     private readonly Decoder _decoder = new UTF8Encoding(false).GetDecoder();
     private readonly byte[] _bytes = new byte[4096];
-    private readonly char[] _buffer = new char[4096 + 1];
+    private readonly char[] _buffer = new char[4096 + 4];
     private int _start;
     private int _end;
-    private bool _atStart = true;
+    private readonly byte[] _head = new byte[3];
+    private int _headLength;
+    private bool _headChecked;
     private bool _ended;
     private bool _skipLineFeed;
 
@@ -77,8 +79,9 @@ public sealed class BoundedLineReader
 
     /// <summary>
     /// Decodes what one read of the stream gave, dropping a UTF-8 byte
-    /// order mark at its start as <see cref="StreamReader"/> does; false
-    /// at the end of the stream.
+    /// order mark at the start of the stream, even one split across
+    /// reads, as <see cref="StreamReader"/> does; false at the end of the
+    /// stream.
     /// </summary>
     private async Task<bool> FillAsync(CancellationToken ct)
     {
@@ -94,20 +97,41 @@ public sealed class BoundedLineReader
             if (read == 0)
             {
                 _ended = true;
-                _end = _decoder.GetChars([], _buffer, flush: true);
+                _end = DecodeHead();
+                _end += _decoder.GetChars([], _buffer.AsSpan(_end), flush: true);
                 continue;
             }
             var bytes = _bytes.AsSpan(0, read);
-            if (_atStart)
+            if (!_headChecked)
             {
-                _atStart = false;
-                if (bytes.StartsWith(Utf8Preamble))
+                var take = Math.Min(_head.Length - _headLength, bytes.Length);
+                bytes[..take].CopyTo(_head.AsSpan(_headLength));
+                _headLength += take;
+                bytes = bytes[take..];
+                var head = _head.AsSpan(0, _headLength);
+                if (_headLength < _head.Length && Utf8Preamble.AsSpan().StartsWith(head))
                 {
-                    bytes = bytes[Utf8Preamble.Length..];
+                    continue;
                 }
+                _end = head.SequenceEqual(Utf8Preamble) ? 0 : DecodeHead();
+                _headChecked = true;
             }
-            _end = _decoder.GetChars(bytes, _buffer, flush: false);
+            _end += _decoder.GetChars(bytes, _buffer.AsSpan(_end), flush: false);
         }
         return true;
+    }
+
+    /// <summary>
+    /// Decodes the first bytes held back to see whether they are a byte
+    /// order mark, once it is known that they are not.
+    /// </summary>
+    private int DecodeHead()
+    {
+        if (_headChecked)
+        {
+            return 0;
+        }
+        _headChecked = true;
+        return _decoder.GetChars(_head.AsSpan(0, _headLength), _buffer, flush: false);
     }
 }

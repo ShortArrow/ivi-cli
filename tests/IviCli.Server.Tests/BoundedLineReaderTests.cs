@@ -165,4 +165,49 @@ public sealed class BoundedLineReaderTests
 
         actual.ShouldBe(expected);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(9)]
+    [InlineData(4096)]
+    public async Task A_byte_order_mark_is_dropped_only_at_the_start_of_the_stream(int bytesPerRead)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        byte[] bytes = [0xEF, 0xBB, 0xBF, .. "first\n\uFEFFsecond\n"u8.ToArray()];
+        var reader = new BoundedLineReader(new Trickle(bytes, bytesPerRead), 100);
+
+        (await reader.ReadLineAsync(ct)).ShouldBe("first");
+        (await reader.ReadLineAsync(ct)).ShouldBe("\uFEFFsecond");
+        (await reader.ReadLineAsync(ct)).ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0xEF, 0xBB })]
+    [InlineData(new byte[] { 0xEF, 0x61 })]
+    [InlineData(new byte[] { 0x61, 0xEF, 0xBB, 0xBF })]
+    public async Task Bytes_that_only_begin_a_byte_order_mark_are_read_as_StreamReader_reads_them(
+        byte[] bytes
+    )
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var plain = new StreamReader(new MemoryStream(bytes), Encoding.UTF8);
+        var expected = await plain.ReadLineAsync(ct);
+
+        (await new BoundedLineReader(new Trickle(bytes, 1), 100).ReadLineAsync(ct)).ShouldBe(
+            expected
+        );
+    }
+
+    /// <summary>A stream that hands out at most <c>bytesPerRead</c> bytes per read.</summary>
+    private sealed class Trickle(byte[] bytes, int bytesPerRead) : MemoryStream(bytes)
+    {
+        public override int Read(byte[] buffer, int offset, int count) =>
+            base.Read(buffer, offset, Math.Min(count, bytesPerRead));
+
+        public override ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default
+        ) => base.ReadAsync(buffer[..Math.Min(buffer.Length, bytesPerRead)], cancellationToken);
+    }
 }
