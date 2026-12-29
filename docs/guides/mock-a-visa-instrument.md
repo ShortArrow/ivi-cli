@@ -346,6 +346,12 @@ The client is USB/IP tooling on the host; ivicli installs no driver.
 <port>` unplugs. A non-default server port goes to the client as `-t <port>`
 (usbip-win2 takes it before the subcommand).
 
+The server takes at most 16 MiB in one OUT transfer, in one USBTMC message
+and in one CDC-ACM line; the host is not told this beforehand. A larger
+transfer ends that attach. A larger message or line is dropped and the
+endpoint stalls, and the attach stays. Bytes of the dropped message or line
+that arrive in later transfers start a new one.
+
 What the host then sees depends on the route's profile:
 
 | Profile | Enumerates as | Reach it with |
