@@ -188,7 +188,6 @@ internal sealed class UsbIpTestClient : IDisposable
         return UsbIpCodec.ReadRetUnlink(ref reader);
     }
 
-    /// <summary>Closes the connection with a reset instead of a FIN.</summary>
     /// <summary>
     /// Reads one byte, and returns false when the server has closed the
     /// connection.
@@ -196,6 +195,7 @@ internal sealed class UsbIpTestClient : IDisposable
     public async Task<bool> IsOpenAsync(CancellationToken ct) =>
         await Stream.ReadAsync(new byte[1], ct) > 0;
 
+    /// <summary>Closes the connection with a reset instead of a FIN.</summary>
     public void Abort() => _tcp.Client.Close(0);
 
     public void Dispose()

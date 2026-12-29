@@ -73,8 +73,7 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   transfer and end every other session with it. A longer OUT transfer now
   ends that attach only, with a warning in the log. A USBTMC message or a
   CDC-ACM line that grows past 16 MiB over several transfers stalls the
-  endpoint and is dropped, and the gateway reads no further commands while
-  four are waiting for the device.
+  endpoint and is dropped.
 
 - **The SOCKET gateway ends a connection whose line passes 16 MiB.** It
   read each SCPI line with no limit, so a client that could reach the

@@ -46,12 +46,6 @@ public sealed class UsbIpGatewayServer : IGatewayServer
     public const int MaxTransferBytes = 16 * 1024 * 1024;
 
     /// <summary>
-    /// Commands and service requests an attach may hold before the reader
-    /// waits for the loop to take one.
-    /// </summary>
-    private const int EventQueueCapacity = 4;
-
-    /// <summary>
     /// <c>idVendor</c> of every exported mock. 0x1209 is the pid.codes
     /// vendor ID, allocated for open-source and test devices; 0x0001
     /// under it is the block's reserved test product, which no shipped
@@ -462,9 +456,7 @@ public sealed class UsbIpGatewayServer : IGatewayServer
 
         var session = export.CreateSession();
         using var attach = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        // Bounded so that a host submitting faster than the backend answers
-        // waits on the socket instead of queueing OUT data in memory.
-        var events = Channel.CreateBounded<DeviceEvent>(EventQueueCapacity);
+        var events = Channel.CreateUnbounded<DeviceEvent>();
         var commands = Task.Run(
             () => ReadCommandsAsync(stream, events.Writer, attach.Token),
             attach.Token
@@ -536,14 +528,11 @@ public sealed class UsbIpGatewayServer : IGatewayServer
                     {
                         break;
                     }
-                    await events.WriteAsync(new DeviceEvent.Submitted(submit, payload), ct);
+                    events.TryWrite(new DeviceEvent.Submitted(submit, payload));
                 }
                 else if (command == UsbIpConstants.CmdUnlink)
                 {
-                    await events.WriteAsync(
-                        new DeviceEvent.Unlinked(UsbIpCodec.ReadCmdUnlink(ref reader)),
-                        ct
-                    );
+                    events.TryWrite(new DeviceEvent.Unlinked(UsbIpCodec.ReadCmdUnlink(ref reader)));
                 }
                 else
                 {
@@ -600,16 +589,12 @@ public sealed class UsbIpGatewayServer : IGatewayServer
         {
             await foreach (var request in backend.ServiceRequestStream(device, ct))
             {
-                await events.WriteAsync(new DeviceEvent.ServiceRequested(request.StatusByte), ct);
+                events.TryWrite(new DeviceEvent.ServiceRequested(request.StatusByte));
             }
         }
         catch (OperationCanceledException)
         {
             // The attach is being torn down.
-        }
-        catch (ChannelClosedException)
-        {
-            // The socket half ended the attach first.
         }
         catch (Exception ex)
         {

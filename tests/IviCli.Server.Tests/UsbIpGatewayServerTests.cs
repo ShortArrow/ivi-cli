@@ -499,13 +499,75 @@ public sealed class UsbIpGatewayServerTests
         await using var bench = await UsbIpBench.StartAsync();
         var client = await bench.ImportAsync();
 
-        client.SubmitBulkOutAnnouncing(UsbIpGatewayServer.MaxTransferBytes + 1);
+        client.SubmitBulkOutAnnouncing(SixteenMiB + 1);
         await client.FlushAsync(bench.Token);
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(bench.Token);
         cts.CancelAfter(TimeSpan.FromSeconds(5));
         (await client.IsOpenAsync(cts.Token)).ShouldBeFalse();
     }
+
+    [Fact]
+    public async Task A_bulk_out_transfer_of_exactly_16_MiB_is_taken()
+    {
+        await using var bench = await UsbIpBench.StartAsync();
+        var client = await bench.ImportAsync();
+        var payload = new byte[SixteenMiB - 12];
+        Array.Fill(payload, (byte)' ');
+        var transfer = UsbTmcCodec.WriteDevDepMsgOut(
+            new UsbTmcDevDepMsgOut(BTag: 1, EndOfMessage: false, payload)
+        );
+        transfer.Length.ShouldBe(SixteenMiB);
+
+        var written = await client.BulkOutAsync(transfer, bench.Token);
+
+        written.Reply.Status.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_usbtmc_message_grown_past_16_MiB_stalls_the_endpoint_and_the_attach_stays()
+    {
+        await using var bench = await UsbIpBench.StartAsync();
+        var client = await bench.ImportAsync();
+        var mebibyte = new byte[1024 * 1024];
+        Array.Fill(mebibyte, (byte)' ');
+
+        for (var i = 0; i < 16; i++)
+        {
+            var part = UsbTmcCodec.WriteDevDepMsgOut(
+                new UsbTmcDevDepMsgOut(BTag: (byte)(i + 1), EndOfMessage: false, mebibyte)
+            );
+            (await client.BulkOutAsync(part, bench.Token)).Reply.Status.ShouldBe(0);
+        }
+        var over = UsbTmcCodec.WriteDevDepMsgOut(
+            new UsbTmcDevDepMsgOut(BTag: 17, EndOfMessage: true, " "u8.ToArray())
+        );
+        var refused = await client.BulkOutAsync(over, bench.Token);
+
+        refused.Reply.Status.ShouldBe(UsbControlPipe.EndpointStalledStatus);
+        await Enumerate(client, bench.Token);
+    }
+
+    [Fact]
+    public async Task An_attach_ended_for_an_oversized_transfer_leaves_another_attach_serving()
+    {
+        await using var bench = await UsbIpBench.StartAsync(
+            (BusId, UsbExportProfile.UsbTmc, FirstDeviceName),
+            (SecondBusId, UsbExportProfile.UsbTmc, SecondDeviceName)
+        );
+        var other = await bench.ImportAsync(SecondBusId);
+        var client = await bench.ImportAsync(BusId);
+
+        client.SubmitBulkOutAnnouncing(SixteenMiB + 1);
+        await client.FlushAsync(bench.Token);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(bench.Token);
+        cts.CancelAfter(TimeSpan.FromSeconds(5));
+        (await client.IsOpenAsync(cts.Token)).ShouldBeFalse();
+
+        await Enumerate(other, bench.Token);
+    }
+
+    private const int SixteenMiB = 16 * 1024 * 1024;
 
     /// <summary>
     /// One round trip on endpoint 0, which is what proves an attach is
