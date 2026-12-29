@@ -22,6 +22,13 @@ namespace IviCli.Server.Socket;
 /// </summary>
 public sealed class SocketGatewayServer : IGatewayServer
 {
+    /// <summary>
+    /// The longest line a client may send, in characters; a longer one
+    /// ends the connection. Matches the 16 MiB the VXI-11 and HiSLIP
+    /// gateways accept per message.
+    /// </summary>
+    public const int MaxLineChars = 16 * 1024 * 1024;
+
     private readonly IBackendFactory _backendFactory;
     private readonly IScenarioBindingRefresher _refresher;
     private readonly ILogger<SocketGatewayServer> _logger;
@@ -152,7 +159,8 @@ public sealed class SocketGatewayServer : IGatewayServer
         {
             using var tcp = client;
             using var stream = tcp.GetStream();
-            using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+            using var streamReader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+            var reader = new BoundedLineReader(streamReader, MaxLineChars);
             using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true)
             {
                 NewLine = "\n",
@@ -194,6 +202,11 @@ public sealed class SocketGatewayServer : IGatewayServer
                     }
                     catch (OperationCanceledException)
                     {
+                        break;
+                    }
+                    catch (InvalidDataException ex)
+                    {
+                        _logger.LogWarning("closing connection: {Reason}", ex.Message);
                         break;
                     }
                     if (line is null)

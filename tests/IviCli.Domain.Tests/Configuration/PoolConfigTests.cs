@@ -15,6 +15,15 @@ public sealed class PoolConfigTests
     }
 
     [Fact]
+    public void From_accepts_a_zero_idle_timeout_and_zero_max_devices()
+    {
+        var config = PoolConfig.From(true, TimeSpan.Zero, 0).ShouldBeOk();
+
+        config.IdleTimeout.ShouldBe(TimeSpan.Zero);
+        config.MaxDevices.ShouldBe(0);
+    }
+
+    [Fact]
     public void From_rejects_negative_idle_timeout()
     {
         var result = PoolConfig.From(true, TimeSpan.FromSeconds(-1), 10);
