@@ -60,4 +60,32 @@ public sealed class BoundedLineReaderTests
                 .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
         );
     }
+
+    [Theory]
+    [InlineData(4094)]
+    [InlineData(4095)]
+    [InlineData(4096)]
+    public async Task A_CRLF_on_any_side_of_a_read_boundary_ends_one_line(int before)
+    {
+        var first = new string('a', before);
+        var reader = Over(first + "\r\nb\r\nc", maxChars: 10_000);
+        var ct = TestContext.Current.CancellationToken;
+
+        (await reader.ReadLineAsync(ct)).ShouldBe(first);
+        (await reader.ReadLineAsync(ct)).ShouldBe("b");
+        (await reader.ReadLineAsync(ct)).ShouldBe("c");
+        (await reader.ReadLineAsync(ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_line_longer_than_one_read_is_held_to_the_maximum()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var atMax = new string('x', 10_000);
+
+        (await Over(atMax + "\n", maxChars: 10_000).ReadLineAsync(ct)).ShouldBe(atMax);
+        await Should.ThrowAsync<InvalidDataException>(() =>
+            Over(atMax + "x\n", maxChars: 10_000).ReadLineAsync(ct)
+        );
+    }
 }

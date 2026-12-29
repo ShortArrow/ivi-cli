@@ -10,6 +10,9 @@ public sealed class BoundedLineReader
 {
     private readonly StreamReader _reader;
     private readonly int _maxChars;
+    private readonly char[] _buffer = new char[4096];
+    private int _start;
+    private int _end;
     private bool _skipLineFeed;
 
     /// <summary>Wraps <paramref name="reader"/>; lines may hold up to <paramref name="maxChars"/> characters.</summary>
@@ -27,40 +30,46 @@ public sealed class BoundedLineReader
     /// </summary>
     public async Task<string?> ReadLineAsync(CancellationToken ct)
     {
-        var line = new StringBuilder();
-        var one = new char[1];
+        StringBuilder? line = null;
         while (true)
         {
-            if (await _reader.ReadAsync(one.AsMemory(), ct) == 0)
+            if (_start == _end)
             {
-                _skipLineFeed = false;
-                return line.Length > 0 ? line.ToString() : null;
+                _start = 0;
+                _end = await _reader.ReadAsync(_buffer.AsMemory(), ct);
+                if (_end == 0)
+                {
+                    _skipLineFeed = false;
+                    return line is { Length: > 0 } ? line.ToString() : null;
+                }
             }
-            var c = one[0];
             if (_skipLineFeed)
             {
                 _skipLineFeed = false;
-                if (c == '\n')
+                if (_buffer[_start] == '\n')
                 {
+                    _start++;
                     continue;
                 }
             }
-            if (c == '\n')
-            {
-                return line.ToString();
-            }
-            if (c == '\r')
-            {
-                _skipLineFeed = true;
-                return line.ToString();
-            }
-            if (line.Length == _maxChars)
+            var pending = _buffer.AsSpan(_start, _end - _start);
+            var end = pending.IndexOfAny('\n', '\r');
+            var text = end < 0 ? pending : pending[..end];
+            if ((line?.Length ?? 0) + text.Length > _maxChars)
             {
                 throw new InvalidDataException(
                     $"line exceeds the maximum of {_maxChars} characters"
                 );
             }
-            line.Append(c);
+            if (end < 0)
+            {
+                (line ??= new StringBuilder()).Append(text);
+                _start = _end;
+                continue;
+            }
+            _skipLineFeed = pending[end] == '\r';
+            _start += end + 1;
+            return line is null ? new string(text) : line.Append(text).ToString();
         }
     }
 }
