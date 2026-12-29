@@ -66,6 +66,13 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **The SOCKET gateway ends a connection whose line passes 16 MiB.** It
+  read each SCPI line with no limit, so a client that could reach the
+  gateway (only local processes under the default loopback bind) and sent
+  bytes with no line end grew its memory without bound and ended every
+  other session with it. A line longer than 16 Mi characters now ends that
+  connection only, with a warning in the log.
+
 - **The HiSLIP gateway holds a client to the maximum message size it
   advertises.** A message header's 64-bit length sized the gateway's
   buffer, and `Data` messages without a `DataEnd` were joined with no
