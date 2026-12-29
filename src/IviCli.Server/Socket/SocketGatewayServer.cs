@@ -159,8 +159,7 @@ public sealed class SocketGatewayServer : IGatewayServer
         {
             using var tcp = client;
             using var stream = tcp.GetStream();
-            using var streamReader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
-            var reader = new BoundedLineReader(streamReader, MaxLineChars);
+            var reader = new BoundedLineReader(stream, MaxLineChars);
             using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true)
             {
                 NewLine = "\n",

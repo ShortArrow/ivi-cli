@@ -20,7 +20,9 @@ using IviCli.Server.Socket;
 var cases = new (string Name, int LineChars, int Lines)[]
 {
     ("64-char lines", 64, 200_000),
-    ("16 Mi-char line", SocketGatewayServer.MaxLineChars, 2),
+    ("1024-byte lines", 1023, 20_000),
+    ("1 Mi-char line", 1024 * 1024, 1),
+    ("16 Mi-char line", SocketGatewayServer.MaxLineChars, 1),
 };
 
 foreach (var (name, lineChars, lines) in cases)
@@ -66,7 +68,7 @@ static async Task<double> RunAsync(string reader, byte[] line, int lines)
     });
     using var server = await listener.AcceptTcpClientAsync();
     using var text = new StreamReader(server.GetStream(), Encoding.UTF8);
-    var bounded = new BoundedLineReader(text, SocketGatewayServer.MaxLineChars);
+    var bounded = new BoundedLineReader(server.GetStream(), SocketGatewayServer.MaxLineChars);
     var count = 0;
     var watch = Stopwatch.StartNew();
     while (

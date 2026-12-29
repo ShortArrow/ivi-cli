@@ -7,7 +7,7 @@ namespace IviCli.Server.Tests;
 public sealed class BoundedLineReaderTests
 {
     private static BoundedLineReader Over(string text, int maxChars = 16) =>
-        new(new StreamReader(new MemoryStream(Encoding.UTF8.GetBytes(text))), maxChars);
+        new(new MemoryStream(Encoding.UTF8.GetBytes(text)), maxChars);
 
     [Fact]
     public async Task Lines_end_at_LF_CR_or_CRLF_as_StreamReader_ends_them()
@@ -52,7 +52,7 @@ public sealed class BoundedLineReaderTests
             Encoding.UTF8.GetBytes(new string('x', 17)),
             TestContext.Current.CancellationToken
         );
-        var reader = new BoundedLineReader(new StreamReader(pipe.Reader.AsStream()), 16);
+        var reader = new BoundedLineReader(pipe.Reader.AsStream(), 16);
 
         await Should.ThrowAsync<InvalidDataException>(() =>
             reader
@@ -87,5 +87,82 @@ public sealed class BoundedLineReaderTests
         await Should.ThrowAsync<InvalidDataException>(() =>
             Over(atMax + "x\n", maxChars: 10_000).ReadLineAsync(ct)
         );
+    }
+
+    [Theory]
+    [InlineData(16)]
+    [InlineData(1023)]
+    [InlineData(1024)]
+    [InlineData(1025)]
+    [InlineData(2048)]
+    [InlineData(3072)]
+    [InlineData(4096)]
+    [InlineData(5120)]
+    public async Task A_complete_line_is_returned_while_the_client_waits_for_its_answer(
+        int bytesWithNewline
+    )
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var pipe = new System.IO.Pipelines.Pipe();
+        var line = new string('x', bytesWithNewline - 1);
+        await pipe.Writer.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), ct);
+        var reader = new BoundedLineReader(pipe.Reader.AsStream(), 16 * 1024 * 1024);
+
+        (await reader.ReadLineAsync(ct).WaitAsync(TimeSpan.FromSeconds(5), ct)).ShouldBe(line);
+    }
+
+    public static TheoryData<string> EdgeInputs()
+    {
+        var data = new TheoryData<string>();
+        string[] ends = ["\n", "\r", "\r\n", "\r\r\n", "\n\r", "\n\n", "\r\n\r\n"];
+        string[] fills = ["a", "é", "あ", "😀"];
+        foreach (var edge in new[] { 1024, 4096, 8192 })
+        {
+            foreach (var fill in fills)
+            {
+                foreach (var end in ends)
+                {
+                    for (var shift = -3; shift <= 3; shift++)
+                    {
+                        var head = string.Concat(Enumerable.Repeat(fill, edge + shift));
+                        data.Add(head[..(edge + shift)] + end + "tail");
+                    }
+                }
+            }
+        }
+        data.Add("\uFEFFfirst\nsecond");
+        data.Add("\xC3");
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(EdgeInputs))]
+    public async Task Lines_across_read_edges_match_StreamReader(string text)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var bytes = text == "\xC3" ? [0x61, 0xC3] : Encoding.UTF8.GetBytes(text);
+        if (text.StartsWith('\uFEFF'))
+        {
+            bytes = [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(text[1..])];
+        }
+        var expected = new List<string?>();
+        using (var plain = new StreamReader(new MemoryStream(bytes), Encoding.UTF8))
+        {
+            string? next;
+            do
+            {
+                next = await plain.ReadLineAsync(ct);
+                expected.Add(next);
+            } while (next is not null);
+        }
+        var reader = new BoundedLineReader(new MemoryStream(bytes), 1 << 20);
+
+        var actual = new List<string?>();
+        foreach (var _ in expected)
+        {
+            actual.Add(await reader.ReadLineAsync(ct));
+        }
+
+        actual.ShouldBe(expected);
     }
 }
