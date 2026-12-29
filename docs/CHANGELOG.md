@@ -71,7 +71,8 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   gateway (only local processes under the default loopback bind) and sent
   bytes with no line end grew its memory without bound and ended every
   other session with it. A line longer than 16 Mi characters now ends that
-  connection only, with a warning in the log.
+  connection only, with a warning in the log. Lines are read a buffer at a
+  time, so a long line is taken about as fast as before the limit.
 
 - **The HiSLIP gateway holds a client to the maximum message size it
   advertises.** A message header's 64-bit length sized the gateway's
