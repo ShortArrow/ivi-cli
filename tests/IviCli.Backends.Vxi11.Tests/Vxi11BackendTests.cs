@@ -68,6 +68,7 @@ public sealed class Vxi11BackendTests
     [InlineData("read")]
     [InlineData("write")]
     [InlineData("trigger")]
+    [Spec(Standard.Adr, "0029 §2b")]
     public async Task A_call_whose_reply_is_refused_for_its_size_leaves_a_close_that_returns_at_once(
         string operation
     )
@@ -123,6 +124,7 @@ public sealed class Vxi11BackendTests
     }
 
     [Fact]
+    [Spec(Standard.Adr, "0029 §2b")]
     public async Task An_SRQ_setup_reply_refused_for_its_size_fails_the_open()
     {
         await using var stub = await StubServer.StartAsync(programmer: session =>
@@ -238,6 +240,7 @@ public sealed class Vxi11BackendTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
+    [Spec(Standard.Adr, "0029 §2b")]
     public async Task A_teardown_reply_refused_for_its_size_leaves_the_close_returning_at_once(
         int answeredSteps
     )
@@ -311,6 +314,7 @@ public sealed class Vxi11BackendTests
     }
 
     [Fact]
+    [Spec(Standard.Adr, "0029 §2b")]
     public async Task A_device_error_on_a_write_keeps_the_session_for_the_next_call()
     {
         await using var stub = await StubServer.StartAsync(programmer: session =>
