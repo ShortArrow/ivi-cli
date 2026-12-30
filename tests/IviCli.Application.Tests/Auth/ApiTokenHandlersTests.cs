@@ -63,6 +63,27 @@ public sealed class ApiTokenHandlersTests
         report.Stored.Label.Length.ShouldBe(64);
     }
 
+    [Theory]
+    [InlineData(64, 64)]
+    [InlineData(65, 64)]
+    public async Task Create_keeps_a_label_up_to_64_chars_and_cuts_one_longer(
+        int length,
+        int stored
+    )
+    {
+        var store = new FakeApiTokenStore();
+        var handler = new CreateApiTokenCommandHandler(store);
+
+        var report = (
+            await handler.HandleAsync(
+                new CreateApiTokenCommand(new string('x', length)),
+                TestContext.Current.CancellationToken
+            )
+        ).ShouldBeOk();
+
+        report.Stored.Label.ShouldBe(new string('x', stored));
+    }
+
     [Fact]
     public async Task Create_surfaces_store_save_failure()
     {
