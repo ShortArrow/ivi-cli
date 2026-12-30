@@ -107,8 +107,13 @@ public sealed class Vxi11BackendTests
         await stub.WaitForClientAsync();
     }
 
-    [Fact]
-    public async Task QueryAsync_fails_when_a_read_returns_more_than_it_asked_for()
+    [Theory]
+    [InlineData(4096, true)]
+    [InlineData(4097, false)]
+    public async Task QueryAsync_takes_a_read_of_at_most_the_4096_bytes_it_asked_for(
+        int returned,
+        bool taken
+    )
     {
         await using var stub = await StubServer.StartAsync(programmer: session =>
         {
@@ -134,7 +139,7 @@ public sealed class Vxi11BackendTests
             {
                 writer.WriteInt32(Vxi11NoError);
                 writer.WriteInt32(ReadReasonEnd);
-                writer.WriteOpaque(new byte[Vxi11Backend.ReadRequestSize + 1]);
+                writer.WriteOpaque(new byte[returned]);
             });
             session.WaitForHangUp();
         });
@@ -146,7 +151,14 @@ public sealed class Vxi11BackendTests
         var query = ScpiQuery.From("*IDN?").ShouldBeOk();
         var result = await backend.QueryAsync(device, query, TestContext.Current.CancellationToken);
 
-        result.ShouldBeError();
+        if (taken)
+        {
+            result.ShouldBeOk().Length.ShouldBe(returned);
+        }
+        else
+        {
+            result.ShouldBeError();
+        }
 
         // The stub never answers destroy_link; close only to release the socket.
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));

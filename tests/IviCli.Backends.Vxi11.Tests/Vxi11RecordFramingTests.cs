@@ -6,24 +6,24 @@ namespace IviCli.Backends.Vxi11.Tests;
 
 public sealed class Vxi11RecordFramingTests
 {
+    private const int MaxRecordBytes = 64 * 1024;
+
     [Fact]
     public async Task A_reply_longer_than_the_cap_is_refused_before_its_payload_is_read()
     {
-        using var stream = new MemoryStream(Header(Vxi11RecordFraming.MaxRecordBytes + 1));
+        using var stream = new MemoryStream(Header(MaxRecordBytes + 1));
 
         var ex = await Should.ThrowAsync<InvalidDataException>(() =>
             Vxi11RecordFraming.ReadRecordAsync(stream, TestContext.Current.CancellationToken)
         );
 
-        ex.Message.ShouldContain(
-            Vxi11RecordFraming.MaxRecordBytes.ToString(CultureInfo.InvariantCulture)
-        );
+        ex.Message.ShouldContain(MaxRecordBytes.ToString(CultureInfo.InvariantCulture));
     }
 
     [Fact]
     public async Task A_reply_at_the_cap_is_read()
     {
-        var length = Vxi11RecordFraming.MaxRecordBytes;
+        var length = MaxRecordBytes;
         var bytes = new byte[4 + length];
         Header(length).CopyTo(bytes, 0);
         using var stream = new MemoryStream(bytes);
