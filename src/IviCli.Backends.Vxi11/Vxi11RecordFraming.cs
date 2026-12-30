@@ -42,7 +42,7 @@ public static class Vxi11RecordFraming
         var length = (int)(marker & 0x7FFFFFFFu);
         if (length > MaxRecordBytes)
         {
-            throw new InvalidDataException(
+            throw new Vxi11RecordTooLargeException(
                 $"VXI-11 reply of {length} bytes exceeds the {MaxRecordBytes}-byte limit"
             );
         }
@@ -85,3 +85,10 @@ public static class Vxi11RecordFraming
         }
     }
 }
+
+/// <summary>
+/// A reply record announced more bytes than
+/// <see cref="Vxi11RecordFraming.MaxRecordBytes"/>. Its payload is left
+/// unread, so the stream it came on is no longer in step.
+/// </summary>
+public sealed class Vxi11RecordTooLargeException(string message) : IOException(message);

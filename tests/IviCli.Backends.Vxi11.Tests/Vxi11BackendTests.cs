@@ -67,6 +67,7 @@ public sealed class Vxi11BackendTests
     [InlineData("query")]
     [InlineData("read")]
     [InlineData("write")]
+    [InlineData("trigger")]
     public async Task A_call_whose_reply_is_refused_for_its_size_leaves_a_close_that_returns_at_once(
         string operation
     )
@@ -108,6 +109,8 @@ public sealed class Vxi11BackendTests
             "query" => (await backend.QueryAsync(device, ScpiQuery.From("*IDN?").ShouldBeOk(), ct))
                 is Result<string, BackendError>.Error,
             "read" => (await backend.ReadAsync(device, ct)) is Result<string, BackendError>.Error,
+            "trigger" => (await backend.TriggerAsync(device, ct))
+                is Result<Unit, BackendError>.Error,
             _ => (await backend.WriteAsync(device, ScpiCommand.From("*RST").ShouldBeOk(), ct))
                 is Result<Unit, BackendError>.Error,
         };
@@ -116,6 +119,38 @@ public sealed class Vxi11BackendTests
         var closed = await backend
             .CloseAsync(device, TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        closed.ShouldBeOk();
+    }
+
+    [Fact]
+    public async Task An_SRQ_setup_reply_refused_for_its_size_fails_the_open()
+    {
+        await using var stub = await StubServer.StartAsync(programmer: session =>
+        {
+            var create = session.ReadCall();
+            session.WriteReply(create.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteInt32(7);
+                writer.WriteUInt32(0);
+                writer.WriteUInt32(16 * 1024 * 1024);
+            });
+            session.ReadCall();
+            session.WriteMarker(16 * 1024 * 1024 + 4096 + 1);
+            session.WaitForHangUp();
+        });
+
+        var backend = new Vxi11Backend(stub.Port);
+        var device = BuildDevice();
+        var ct = TestContext.Current.CancellationToken;
+
+        var opened = await backend.OpenAsync(device, ct);
+
+        opened
+            .ShouldBeError()
+            .ShouldBeOfType<TransportDisconnected>()
+            .Reason.ShouldContain("16781313");
+        var closed = await backend.CloseAsync(device, ct).WaitAsync(TimeSpan.FromSeconds(5), ct);
         closed.ShouldBeOk();
     }
 

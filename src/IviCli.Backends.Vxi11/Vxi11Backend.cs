@@ -132,6 +132,15 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
             await CreateIntrChanAsync(session, ct);
             await DeviceEnableSrqAsync(session, enable: true, ct);
         }
+        catch (Vxi11RecordTooLargeException ex)
+        {
+            // The refused payload is still on the core stream, so no later
+            // call on this link could be read in step.
+            session.Dispose();
+            return Result.Failure<Unit, BackendError>(
+                new TransportDisconnected($"VXI-11 interrupt setup failed: {ex.Message}", ex)
+            );
+        }
         catch (Exception ex) when (ex is SocketException or IOException or InvalidDataException)
         {
             // SRQ setup failed but SCPI session is fine — log the failure
@@ -325,6 +334,7 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
         }
         catch (Exception ex) when (ex is SocketException or IOException or InvalidDataException)
         {
+            Drop(device, session);
             return Result.Failure<Unit, BackendError>(
                 new TransportDisconnected($"VXI-11 device_trigger failed: {ex.Message}", ex)
             );

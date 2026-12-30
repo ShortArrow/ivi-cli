@@ -15,7 +15,7 @@ public sealed class Vxi11RecordFramingTests
     {
         using var stream = new MemoryStream(Header(MaxRecordBytes + 1));
 
-        var ex = await Should.ThrowAsync<InvalidDataException>(() =>
+        var ex = await Should.ThrowAsync<Vxi11RecordTooLargeException>(() =>
             Vxi11RecordFraming.ReadRecordAsync(stream, TestContext.Current.CancellationToken)
         );
 
