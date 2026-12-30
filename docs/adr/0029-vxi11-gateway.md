@@ -123,9 +123,11 @@ request/reply codec in `Vxi11Portmapper` with the broadcast scanner
   `inst0,<port>` form (ADR 0007 §4); the client then connects there
   directly and skips GETPORT.
 - **Reply size.** VXI-11 sets no maximum on the size of a reply
-  record. The client refuses a record longer than 16 MiB, the maximum
-  the gateway advertises, before allocating it, and the operation fails
-  as a lost connection whose reason gives both sizes. A record marker
+  record. The client refuses a record longer than 16 MiB of data, the
+  most the gateway takes in one call, plus 4 KiB for headers, before
+  allocating it. The call fails as a lost connection whose reason gives
+  both sizes, and the session is dropped, since its stream is no longer
+  in step. A record marker
   can announce up to 2 GiB, and the client allocates before reading.
   The client asks for 4096 bytes per `device_read`, so the limit
   leaves room for an instrument that answers with more.

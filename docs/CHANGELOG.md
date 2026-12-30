@@ -70,9 +70,11 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   A reply's 4-byte record marker sized the backend's buffer, so an
   instrument, or anything answering on its address, could announce up to
   2 GiB and make `ivicli` allocate that much before reading a byte of it.
-  A reply record longer than 16 MiB now fails that operation as a
-  transport error, and `visa query`, `visa read` and `visa write` print
-  the backend's reason after "transport failure", which names both sizes.
+  A reply record longer than 16 MiB plus 4 KiB for headers now fails
+  that operation as a transport error and drops the session. `visa
+  query`, `visa read` and `visa write` now print the backend's reason
+  after "transport failure" for any backend, with control characters
+  escaped; for this refusal it names both sizes.
 - **The HiSLIP gateway escapes an unknown sub-address before showing it.**
   When no route matched the sub-address a client sent in `Initialize`,
   the gateway put it into its log and into the `FatalError` text as sent,

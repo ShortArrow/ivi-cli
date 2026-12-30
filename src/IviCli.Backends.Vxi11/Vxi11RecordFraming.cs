@@ -11,12 +11,13 @@ namespace IviCli.Backends.Vxi11;
 public static class Vxi11RecordFraming
 {
     /// <summary>
-    /// The longest record <see cref="ReadRecordAsync"/> accepts: the
-    /// 16 MiB the VXI-11 gateway advertises as its own maximum. The
-    /// backend asks for 4096 bytes per device_read, so this leaves room
-    /// for an instrument that answers with more than it was asked for.
+    /// The longest record <see cref="ReadRecordAsync"/> accepts: 16 MiB of
+    /// data, the most the VXI-11 gateway takes in one call, plus 4 KiB for
+    /// the RPC and XDR headers. The backend asks for 4096 bytes per
+    /// device_read, so this leaves room for an instrument that answers
+    /// with more than it was asked for.
     /// </summary>
-    public const int MaxRecordBytes = 16 * 1024 * 1024;
+    public const int MaxRecordBytes = (16 * 1024 * 1024) + 4096;
 
     /// <summary>
     /// Reads one record fragment from <paramref name="stream"/> and

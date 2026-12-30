@@ -228,6 +228,7 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
         }
         catch (Exception ex) when (ex is SocketException or IOException or InvalidDataException)
         {
+            Drop(device, session);
             return Result.Failure<Unit, BackendError>(
                 new TransportDisconnected($"VXI-11 device_write failed: {ex.Message}", ex)
             );
@@ -263,6 +264,7 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
         }
         catch (Exception ex) when (ex is SocketException or IOException or InvalidDataException)
         {
+            Drop(device, session);
             return Result.Failure<string, BackendError>(
                 new TransportDisconnected($"VXI-11 query failed: {ex.Message}", ex)
             );
@@ -293,6 +295,7 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
         }
         catch (Exception ex) when (ex is SocketException or IOException or InvalidDataException)
         {
+            Drop(device, session);
             return Result.Failure<string, BackendError>(
                 new TransportDisconnected($"VXI-11 device_read failed: {ex.Message}", ex)
             );
@@ -347,6 +350,25 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
                 yield return srq;
             }
         }
+    }
+
+    /// <summary>
+    /// Forgets a session whose stream broke part way through a call, so a
+    /// later close sends nothing on it, and releases its connection.
+    /// </summary>
+    private void Drop(Device device, Vxi11Session session)
+    {
+        lock (_gate)
+        {
+            if (
+                _sessions.TryGetValue(device.Name, out var current)
+                && ReferenceEquals(current, session)
+            )
+            {
+                _sessions.Remove(device.Name);
+            }
+        }
+        session.Dispose();
     }
 
     private Vxi11Session? TryGetSession(Device device)

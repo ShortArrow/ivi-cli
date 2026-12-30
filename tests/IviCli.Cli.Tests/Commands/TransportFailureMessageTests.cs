@@ -29,6 +29,14 @@ public sealed class TransportFailureMessageTests
     }
 
     [Fact]
+    public void Control_characters_in_a_reason_are_escaped()
+    {
+        TransportFailureMessage
+            .For("query", new TransportDisconnected("bad\u001b[2J\r\nerror: forged"))
+            .ShouldBe("error: transport failure during query: bad\\x1B[2J\\x0D\\x0Aerror: forged.");
+    }
+
+    [Fact]
     public void A_timeout_keeps_the_plain_line()
     {
         TransportFailureMessage

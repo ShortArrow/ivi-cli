@@ -7,7 +7,7 @@ namespace IviCli.Backends.Vxi11.Tests;
 
 public sealed class Vxi11RecordFramingTests
 {
-    private const int MaxRecordBytes = 16 * 1024 * 1024;
+    private const int MaxRecordBytes = (16 * 1024 * 1024) + 4096;
 
     [Fact]
     [Spec(Standard.Adr, "0029 §2b")]

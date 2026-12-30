@@ -63,6 +63,62 @@ public sealed class Vxi11BackendTests
         await stub.WaitForClientAsync();
     }
 
+    [Theory]
+    [InlineData("query")]
+    [InlineData("read")]
+    [InlineData("write")]
+    public async Task A_call_whose_reply_is_refused_for_its_size_leaves_a_close_that_returns_at_once(
+        string operation
+    )
+    {
+        await using var stub = await StubServer.StartAsync(programmer: session =>
+        {
+            var create = session.ReadCall();
+            session.WriteReply(create.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteInt32(7);
+                writer.WriteUInt32(0);
+                writer.WriteUInt32(16 * 1024 * 1024);
+            });
+            AckInterruptSetup(session);
+
+            if (operation == "query")
+            {
+                var write = session.ReadCall();
+                session.WriteReply(write.Xid, writer =>
+                {
+                    writer.WriteInt32(Vxi11NoError);
+                    writer.WriteUInt32(5);
+                });
+            }
+
+            session.ReadCall();
+            session.WriteMarker(16 * 1024 * 1024 + 4096 + 1);
+            session.WaitForHangUp();
+        });
+
+        var backend = new Vxi11Backend(stub.Port);
+        var device = BuildDevice();
+        (await backend.OpenAsync(device, TestContext.Current.CancellationToken)).ShouldBeOk();
+
+        var ct = TestContext.Current.CancellationToken;
+        var failed = operation switch
+        {
+            "query" => (await backend.QueryAsync(device, ScpiQuery.From("*IDN?").ShouldBeOk(), ct))
+                is Result<string, BackendError>.Error,
+            "read" => (await backend.ReadAsync(device, ct)) is Result<string, BackendError>.Error,
+            _ => (await backend.WriteAsync(device, ScpiCommand.From("*RST").ShouldBeOk(), ct))
+                is Result<Unit, BackendError>.Error,
+        };
+
+        failed.ShouldBeTrue();
+        var closed = await backend
+            .CloseAsync(device, TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        closed.ShouldBeOk();
+    }
+
     [Fact]
     public async Task QueryAsync_writes_then_reads_and_returns_response_text()
     {
@@ -400,6 +456,17 @@ public sealed class Vxi11BackendTests
             _ = reader.ReadUInt32(); // verf flavor
             _ = reader.ReadOpaque(); // verf body
             return new StubCall(xid, proc, bytes.AsMemory(reader.Position));
+        }
+
+        /// <summary>Sends a last-fragment record marker announcing <paramref name="length"/> bytes, and no payload.</summary>
+        public void WriteMarker(uint length)
+        {
+            var header = new byte[4];
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
+                header,
+                0x80000000u | length
+            );
+            _stream.Write(header);
         }
 
         /// <summary>
