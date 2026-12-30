@@ -73,6 +73,7 @@ abandon a VISA call in progress: only the runtime's own timeouts end one.
 | ivi-cli defines | The client's own timeout covers a whole operation: `io_timeout` plus one second, with `lock_timeout` sent as 0. VXI-11 suggests a client timeout longer than `io_timeout` plus `lock_timeout` for each call (OBSERVATION B.4.6). A query is a `device_write` followed by one or more `device_read` calls, so a later call can be cut short before its own `io_timeout` has passed. | ADR 0053 §2 |
 | Follows | Error 15 from the server is reported as `TransportTimeout`. | VXI-11 RULE B.6.19, VXI-11 RULE B.6.27, VXI-11 RULE B.6.44 |
 | ivi-cli defines | After a timeout the link is torn down and created again before the next operation. VXI-11 does not say what state a link is in after error 15; it expects a client to discard a reply that arrives late (OBSERVATION B.4.7), which a new link guarantees. | ADR 0053 §3 |
+| ivi-cli defines | A reply record longer than 16 MiB is refused before it is allocated, and the operation fails as a transport error that names the reply's size and the limit. VXI-11 sets no maximum reply size. | ADR 0029 §2b |
 
 ### VXI-11 gateway
 

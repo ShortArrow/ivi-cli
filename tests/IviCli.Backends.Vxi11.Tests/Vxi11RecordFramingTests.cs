@@ -1,14 +1,16 @@
 using System.Globalization;
 using IviCli.Backends.Vxi11;
+using IviCli.TestKit;
 using Shouldly;
 
 namespace IviCli.Backends.Vxi11.Tests;
 
 public sealed class Vxi11RecordFramingTests
 {
-    private const int MaxRecordBytes = 64 * 1024;
+    private const int MaxRecordBytes = 16 * 1024 * 1024;
 
     [Fact]
+    [Spec(Standard.Adr, "0029 §2b")]
     public async Task A_reply_longer_than_the_cap_is_refused_before_its_payload_is_read()
     {
         using var stream = new MemoryStream(Header(MaxRecordBytes + 1));
@@ -18,9 +20,11 @@ public sealed class Vxi11RecordFramingTests
         );
 
         ex.Message.ShouldContain(MaxRecordBytes.ToString(CultureInfo.InvariantCulture));
+        ex.Message.ShouldContain((MaxRecordBytes + 1).ToString(CultureInfo.InvariantCulture));
     }
 
     [Fact]
+    [Spec(Standard.Adr, "0029 §2b")]
     public async Task A_reply_at_the_cap_is_read()
     {
         var length = MaxRecordBytes;
