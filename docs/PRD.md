@@ -118,7 +118,7 @@ ReplayBackend
 
 are all usable transparently.
 
-The VXI-11 backend shall enforce a 16 MiB + 4 KiB limit on each RPC reply record, matching the record limit of ivi-cli's own VXI-11 gateway; this limit shall not be treated as a whole-reply limit, and a query may join up to 64 records. A reply record exceeding the limit shall be refused before memory is allocated for it. If this occurs during open (interrupt-channel setup), query, read, write, or trigger, the operation shall fail with a transport error whose text names the record's announced size and the limit, and the backend shall drop that session. The VXI-11 standard sets no maximum reply size; this limit is ivi-cli's own choice, recorded in ADR 0029 §2b.
+The VXI-11 client backend requests 4096 bytes per device_read and makes at most 64 reads per answer. An instrument that sends no more than it is asked for gives at most 256 KiB per answer; the 16 MiB answer limit applies only when an instrument sends more than requested. Each RPC reply record may be at most 16 MiB plus 4 KiB for headers, and a reply record split into several fragments is refused.
 
 ---
 

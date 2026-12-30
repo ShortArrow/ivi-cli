@@ -86,7 +86,7 @@ public static class VisaQueryCommand
             QueryDeviceNoTarget =>
                 "error: no current device. Use `visa use <name>` first or pass an alias.",
             QueryDeviceUnknown u => $"error: no device named '{u.Name.Value}'.",
-            QueryDeviceTransportFailure t => TransportFailureMessage.For("query", t.Inner),
+            QueryDeviceTransportFailure => "error: transport failure during query.",
             QueryDeviceConfigFailure => "error: configuration storage failed.",
             QueryDeviceSessionFailure => "error: session storage failed.",
             _ => "error: query failed.",

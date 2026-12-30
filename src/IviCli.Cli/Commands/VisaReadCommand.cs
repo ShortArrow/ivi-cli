@@ -72,7 +72,7 @@ public static class VisaReadCommand
             ReadDeviceInvalidName n => DeviceNameMessage.Invalid(n.Raw),
             ReadDeviceNoTarget => "error: no current device.",
             ReadDeviceUnknown u => $"error: no device named '{u.Name.Value}'.",
-            ReadDeviceTransportFailure t => TransportFailureMessage.For("read", t.Inner),
+            ReadDeviceTransportFailure => "error: transport failure during read.",
             ReadDeviceConfigFailure => "error: configuration storage failed.",
             ReadDeviceSessionFailure => "error: session storage failed.",
             _ => "error: read failed.",

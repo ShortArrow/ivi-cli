@@ -29,6 +29,12 @@ namespace IviCli.Backends.Vxi11;
 public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
 {
     /// <summary>
+    /// The most data one answer may carry across all its device_read
+    /// replies: 16 MiB, the data limit the VXI-11 gateway advertises.
+    /// </summary>
+    public const int MaxAnswerBytes = 16 * 1024 * 1024;
+
+    /// <summary>
     /// Fallback TCP port used when no portmapper answers. VXI-11 has no
     /// IANA-assigned core port; this value matches the port ivi-cli's
     /// gateway binds by default for ad-hoc deployments.
@@ -132,7 +138,7 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
             await CreateIntrChanAsync(session, ct);
             await DeviceEnableSrqAsync(session, enable: true, ct);
         }
-        catch (Vxi11RecordTooLargeException ex)
+        catch (Vxi11StreamOutOfStepException ex)
         {
             // The refused payload is still on the core stream, so no later
             // call on this link could be read in step.
@@ -181,6 +187,12 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
                 {
                     await DeviceEnableSrqAsync(session, enable: false, ct);
                 }
+                catch (Vxi11StreamOutOfStepException)
+                {
+                    // The refused payload is still on the stream: nothing more
+                    // can be read in step, so the link is released unsent.
+                    return Result.Success<Unit, BackendError>(Unit.Value);
+                }
                 catch
                 { /* swallow — session is closing */
                 }
@@ -188,8 +200,14 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
                 {
                     await DestroyIntrChanAsync(session, ct);
                 }
+                catch (Vxi11StreamOutOfStepException)
+                {
+                    // The refused payload is still on the stream: nothing more
+                    // can be read in step, so the link is released unsent.
+                    return Result.Success<Unit, BackendError>(Unit.Value);
+                }
                 catch
-                { /* swallow */
+                { /* swallow — session is closing */
                 }
             }
             await DestroyLinkAsync(session, ct);
@@ -237,7 +255,10 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
         }
         catch (Exception ex) when (ex is SocketException or IOException or InvalidDataException)
         {
-            Drop(device, session);
+            if (ex is Vxi11StreamOutOfStepException)
+            {
+                Drop(device, session);
+            }
             return Result.Failure<Unit, BackendError>(
                 new TransportDisconnected($"VXI-11 device_write failed: {ex.Message}", ex)
             );
@@ -273,7 +294,10 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
         }
         catch (Exception ex) when (ex is SocketException or IOException or InvalidDataException)
         {
-            Drop(device, session);
+            if (ex is Vxi11StreamOutOfStepException)
+            {
+                Drop(device, session);
+            }
             return Result.Failure<string, BackendError>(
                 new TransportDisconnected($"VXI-11 query failed: {ex.Message}", ex)
             );
@@ -304,7 +328,10 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
         }
         catch (Exception ex) when (ex is SocketException or IOException or InvalidDataException)
         {
-            Drop(device, session);
+            if (ex is Vxi11StreamOutOfStepException)
+            {
+                Drop(device, session);
+            }
             return Result.Failure<string, BackendError>(
                 new TransportDisconnected($"VXI-11 device_read failed: {ex.Message}", ex)
             );
@@ -334,7 +361,10 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
         }
         catch (Exception ex) when (ex is SocketException or IOException or InvalidDataException)
         {
-            Drop(device, session);
+            if (ex is Vxi11StreamOutOfStepException)
+            {
+                Drop(device, session);
+            }
             return Result.Failure<Unit, BackendError>(
                 new TransportDisconnected($"VXI-11 device_trigger failed: {ex.Message}", ex)
             );
@@ -592,6 +622,7 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
     )
     {
         var assembled = new StringBuilder();
+        long total = 0;
         for (var fragment = 0; fragment < 64; fragment++)
         {
             var call = BuildCall(
@@ -620,6 +651,13 @@ public sealed class Vxi11Backend : IIviBackend, IEnforcesDeviceTimeout
             }
             var reason = reply.ReadInt32();
             var data = reply.ReadOpaque();
+            total += data.Length;
+            if (total > MaxAnswerBytes)
+            {
+                throw new Vxi11RecordTooLargeException(
+                    $"VXI-11 answer of {total} bytes exceeds the {MaxAnswerBytes}-byte limit"
+                );
+            }
             assembled.Append(Encoding.ASCII.GetString(data));
             if ((reason & ReadReasonEnd) != 0)
             {

@@ -122,15 +122,12 @@ request/reply codec in `Vxi11Portmapper` with the broadcast scanner
 - **Pinned port.** A resource may pin the Core port with the VISA
   `inst0,<port>` form (ADR 0007 §4); the client then connects there
   directly and skips GETPORT.
-- **Reply size.** VXI-11 sets no maximum on the size of a reply
-  record. The client refuses a record longer than 16 MiB of data, the
-  most the gateway takes in one call, plus 4 KiB for headers, before
-  allocating it. The call fails as a lost connection whose reason gives
-  both sizes, and the session is dropped, since its stream is no longer
-  in step. A record marker
-  can announce up to 2 GiB, and the client allocates before reading.
-  The client asks for 4096 bytes per `device_read`, so the limit
-  leaves room for an instrument that answers with more.
+- **Reply size.** The VXI-11 client backend limits each RPC reply record to
+  16 MiB plus 4 KiB for headers, refusing longer records before allocating
+  memory for them. The data of one query or read answer across all its
+  device_read replies is limited to 16 MiB. A reply record split into several
+  fragments is refused. These limits are ivi-cli's own choice and equal the
+  record limit and one-call data size of ivi-cli's VXI-11 gateway.
 
 ### 3. Wire-format guarantees
 

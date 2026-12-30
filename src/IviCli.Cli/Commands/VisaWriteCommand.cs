@@ -74,7 +74,7 @@ public static class VisaWriteCommand
             WriteDeviceInvalidScpi s => $"error: invalid SCPI command ({s.Reason}).",
             WriteDeviceNoTarget => "error: no current device.",
             WriteDeviceUnknown u => $"error: no device named '{u.Name.Value}'.",
-            WriteDeviceTransportFailure t => TransportFailureMessage.For("write", t.Inner),
+            WriteDeviceTransportFailure => "error: transport failure during write.",
             WriteDeviceConfigFailure => "error: configuration storage failed.",
             WriteDeviceSessionFailure => "error: session storage failed.",
             _ => "error: write failed.",

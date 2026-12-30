@@ -154,6 +154,210 @@ public sealed class Vxi11BackendTests
         closed.ShouldBeOk();
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    [Spec(Standard.Adr, "0029 §2b")]
+    public async Task A_query_answer_is_taken_up_to_16_MiB_across_its_reads(int extra, bool taken)
+    {
+        const int Piece = 4 * 1024 * 1024;
+        await using var stub = await StubServer.StartAsync(programmer: session =>
+        {
+            var create = session.ReadCall();
+            session.WriteReply(create.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteInt32(7);
+                writer.WriteUInt32(0);
+                writer.WriteUInt32(16 * 1024 * 1024);
+            });
+            AckInterruptSetup(session);
+
+            var write = session.ReadCall();
+            session.WriteReply(write.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteUInt32(5);
+            });
+
+            for (var i = 0; i < 4; i++)
+            {
+                var read = session.ReadCall();
+                var last = i == 3 && extra == 0;
+                session.WriteReply(read.Xid, writer =>
+                {
+                    writer.WriteInt32(Vxi11NoError);
+                    writer.WriteInt32(last ? ReadReasonEnd : 0);
+                    writer.WriteOpaque(new byte[Piece]);
+                });
+            }
+            if (extra > 0)
+            {
+                var read = session.ReadCall();
+                session.WriteReply(read.Xid, writer =>
+                {
+                    writer.WriteInt32(Vxi11NoError);
+                    writer.WriteInt32(ReadReasonEnd);
+                    writer.WriteOpaque(new byte[extra]);
+                });
+            }
+            session.WaitForHangUp();
+        });
+
+        var backend = new Vxi11Backend(stub.Port);
+        var device = BuildDevice();
+        var ct = TestContext.Current.CancellationToken;
+        (await backend.OpenAsync(device, ct)).ShouldBeOk();
+
+        var result = await backend.QueryAsync(device, ScpiQuery.From("*IDN?").ShouldBeOk(), ct);
+
+        if (taken)
+        {
+            result.ShouldBeOk().Length.ShouldBe(4 * Piece);
+        }
+        else
+        {
+            result
+                .ShouldBeError()
+                .ShouldBeOfType<TransportDisconnected>()
+                .Reason.ShouldContain("16777217");
+            (
+                await backend.CloseAsync(device, ct).WaitAsync(TimeSpan.FromSeconds(5), ct)
+            ).ShouldBeOk();
+            return;
+        }
+        // The stub never answers the teardown calls; close only to release the socket.
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        try
+        {
+            await backend.CloseAsync(device, cts.Token).WaitAsync(TimeSpan.FromSeconds(5), ct);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task A_teardown_reply_refused_for_its_size_leaves_the_close_returning_at_once(
+        int answeredSteps
+    )
+    {
+        await using var stub = await StubServer.StartAsync(programmer: session =>
+        {
+            var create = session.ReadCall();
+            session.WriteReply(create.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteInt32(7);
+                writer.WriteUInt32(0);
+                writer.WriteUInt32(16 * 1024 * 1024);
+            });
+            AckInterruptSetup(session);
+
+            if (answeredSteps > 0)
+            {
+                var disable = session.ReadCall();
+                session.WriteReply(disable.Xid, w => w.WriteInt32(Vxi11NoError));
+            }
+            session.ReadCall();
+            session.WriteMarker(16 * 1024 * 1024 + 4096 + 1);
+            session.WaitForHangUp();
+        });
+
+        var backend = new Vxi11Backend(stub.Port);
+        var device = BuildDevice();
+        var ct = TestContext.Current.CancellationToken;
+        (await backend.OpenAsync(device, ct)).ShouldBeOk();
+
+        await backend.CloseAsync(device, ct).WaitAsync(TimeSpan.FromSeconds(5), ct);
+    }
+
+    [Fact]
+    [Spec(Standard.Adr, "0029 §2b")]
+    public async Task A_reply_split_into_fragments_fails_the_query_and_leaves_a_close_that_returns_at_once()
+    {
+        await using var stub = await StubServer.StartAsync(programmer: session =>
+        {
+            var create = session.ReadCall();
+            session.WriteReply(create.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteInt32(7);
+                writer.WriteUInt32(0);
+                writer.WriteUInt32(16 * 1024 * 1024);
+            });
+            AckInterruptSetup(session);
+
+            var write = session.ReadCall();
+            session.WriteReply(write.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteUInt32(5);
+            });
+            session.ReadCall();
+            session.WriteMarker(8, lastFragment: false);
+            session.WaitForHangUp();
+        });
+
+        var backend = new Vxi11Backend(stub.Port);
+        var device = BuildDevice();
+        var ct = TestContext.Current.CancellationToken;
+        (await backend.OpenAsync(device, ct)).ShouldBeOk();
+
+        var result = await backend.QueryAsync(device, ScpiQuery.From("*IDN?").ShouldBeOk(), ct);
+
+        result.ShouldBeError().ShouldBeOfType<TransportDisconnected>();
+        (await backend.CloseAsync(device, ct).WaitAsync(TimeSpan.FromSeconds(5), ct)).ShouldBeOk();
+    }
+
+    [Fact]
+    public async Task A_device_error_on_a_write_keeps_the_session_for_the_next_call()
+    {
+        await using var stub = await StubServer.StartAsync(programmer: session =>
+        {
+            var create = session.ReadCall();
+            session.WriteReply(create.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteInt32(7);
+                writer.WriteUInt32(0);
+                writer.WriteUInt32(16 * 1024 * 1024);
+            });
+            AckInterruptSetup(session);
+
+            var first = session.ReadCall();
+            session.WriteReply(first.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11IoError);
+                writer.WriteUInt32(0);
+            });
+            var second = session.ReadCall();
+            session.WriteReply(second.Xid, writer =>
+            {
+                writer.WriteInt32(Vxi11NoError);
+                writer.WriteUInt32(4);
+            });
+            session.WaitForHangUp();
+        });
+
+        var backend = new Vxi11Backend(stub.Port);
+        var device = BuildDevice();
+        var ct = TestContext.Current.CancellationToken;
+        (await backend.OpenAsync(device, ct)).ShouldBeOk();
+
+        (
+            await backend.WriteAsync(device, ScpiCommand.From("*RST").ShouldBeOk(), ct)
+        ).ShouldBeError();
+        (await backend.WriteAsync(device, ScpiCommand.From("*CLS").ShouldBeOk(), ct)).ShouldBeOk();
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        try
+        {
+            await backend.CloseAsync(device, cts.Token).WaitAsync(TimeSpan.FromSeconds(5), ct);
+        }
+        catch (OperationCanceledException) { }
+    }
+
     [Fact]
     public async Task QueryAsync_writes_then_reads_and_returns_response_text()
     {
@@ -494,12 +698,12 @@ public sealed class Vxi11BackendTests
         }
 
         /// <summary>Sends a last-fragment record marker announcing <paramref name="length"/> bytes, and no payload.</summary>
-        public void WriteMarker(uint length)
+        public void WriteMarker(uint length, bool lastFragment = true)
         {
             var header = new byte[4];
             System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(
                 header,
-                0x80000000u | length
+                (lastFragment ? 0x80000000u : 0u) | length
             );
             _stream.Write(header);
         }
