@@ -20,9 +20,25 @@ namespace IviCli.Domain.Protocols;
 /// </summary>
 public sealed class CdcAcmStreamPump
 {
+    /// <summary>
+    /// The default longest line the pump assembles, in bytes: the 16 MiB
+    /// the VXI-11 and HiSLIP gateways accept per message.
+    /// </summary>
+    public const int DefaultMaxLineBytes = 16 * 1024 * 1024;
+
+    private readonly int _maxLineBytes;
     private readonly List<byte> _accumulated = [];
     private readonly List<byte> _response = [];
     private int _responseOffset;
+
+    /// <summary>
+    /// A pump that assembles lines of up to <paramref name="maxLineBytes"/>
+    /// bytes.
+    /// </summary>
+    public CdcAcmStreamPump(int maxLineBytes = DefaultMaxLineBytes)
+    {
+        _maxLineBytes = maxLineBytes;
+    }
 
     /// <summary>True while bytes have arrived that no terminator closed.</summary>
     public bool IsAccumulating => _accumulated.Count > 0;
@@ -34,7 +50,9 @@ public sealed class CdcAcmStreamPump
     /// Feeds one bulk-OUT transfer through the exchange and returns the
     /// lines it closed, in arrival order — none when the transfer ended
     /// mid-line, several when it carried several terminators. The bytes
-    /// are the ones that arrived, decoded by nobody.
+    /// are the ones that arrived, decoded by nobody. A line that would
+    /// grow past the maximum is dropped with
+    /// <see cref="InvalidDataException"/>.
     /// </summary>
     public IReadOnlyList<byte[]> SubmitBulkOut(ReadOnlySpan<byte> transfer)
     {
@@ -43,6 +61,13 @@ public sealed class CdcAcmStreamPump
         {
             if (transfer[i] != LineFeed)
             {
+                if (_accumulated.Count == _maxLineBytes)
+                {
+                    _accumulated.Clear();
+                    throw new InvalidDataException(
+                        $"CDC-ACM line exceeds the maximum of {_maxLineBytes} bytes"
+                    );
+                }
                 _accumulated.Add(transfer[i]);
                 continue;
             }

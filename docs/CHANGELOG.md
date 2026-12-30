@@ -66,6 +66,15 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **The USB/IP gateway ends an attach whose OUT transfer passes 16 MiB.**
+  A `USBIP_CMD_SUBMIT` sized the gateway's buffer from the length the host
+  announced, so a host that could reach the gateway (only local processes
+  under the default loopback bind) could make it allocate up to 2 GiB per
+  transfer and end every other session with it. A longer OUT transfer now
+  ends that attach only, with a warning in the log. A USBTMC message or a
+  CDC-ACM line that grows past 16 MiB over several transfers stalls the
+  endpoint and is dropped.
+
 - **The SOCKET gateway ends a connection whose line passes 16 MiB.** It
   read each SCPI line with no limit, so a client that could reach the
   gateway (only local processes under the default loopback bind) and sent
