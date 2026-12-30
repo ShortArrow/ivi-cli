@@ -50,6 +50,19 @@ public sealed class SocketTraceTests
         debug.ShouldAllBe(m => m.Contains("1001 chars"));
     }
 
+    [Fact]
+    public async Task Text_of_exactly_two_hundred_characters_is_logged_whole()
+    {
+        await using var harness = await SocketGatewayHarness.StartAsync();
+        var write = "VOLT " + new string('B', 195);
+
+        await ExchangeAsync(harness, write, expectReply: false);
+
+        var debug = DebugLines(harness).Where(m => m.Contains("BBBB")).ToList();
+        debug.ShouldNotBeEmpty();
+        debug.ShouldAllBe(m => m.Contains(write) && !m.Contains("chars)"));
+    }
+
     [Theory]
     [InlineData("VOLT 1\u001b[2J")]
     [InlineData("VOLT 1\u0085[12:00:00 INF] forged")]

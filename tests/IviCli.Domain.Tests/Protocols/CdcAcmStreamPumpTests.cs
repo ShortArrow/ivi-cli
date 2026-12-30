@@ -12,6 +12,28 @@ namespace IviCli.Domain.Tests.Protocols;
 /// </summary>
 public sealed class CdcAcmStreamPumpTests
 {
+    [Fact]
+    public void A_line_growing_past_the_maximum_over_several_transfers_is_refused_and_dropped()
+    {
+        var pump = new CdcAcmStreamPump(maxLineBytes: 8);
+
+        pump.SubmitBulkOut(Bytes("12345")).ShouldBeEmpty();
+
+        Should.Throw<InvalidDataException>(() => pump.SubmitBulkOut(Bytes("6789")));
+        pump.IsAccumulating.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_line_at_the_maximum_is_returned()
+    {
+        var pump = new CdcAcmStreamPump(maxLineBytes: 8);
+
+        pump.SubmitBulkOut(Bytes("1234"));
+        var lines = pump.SubmitBulkOut(Bytes("5678\n"));
+
+        lines.Count.ShouldBe(1);
+    }
+
     private static byte[] Bytes(string text) => Encoding.UTF8.GetBytes(text);
 
     private static string Text(byte[] line) => Encoding.UTF8.GetString(line);

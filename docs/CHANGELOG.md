@@ -72,6 +72,58 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   so a line break in it started a forged line in a plain-text log. It now
   shows the sub-address with control characters escaped and clipped, as
   the SOCKET gateway already shows client input.
+- **The USB/IP gateway ends an attach whose OUT transfer passes 16 MiB.**
+  A `USBIP_CMD_SUBMIT` sized the gateway's buffer from the length the host
+  announced, so a host that could reach the gateway (only local processes
+  under the default loopback bind) could make it allocate up to 2 GiB per
+  transfer and end every other session with it. A longer OUT transfer now
+  ends that attach only, with a warning in the log. A USBTMC message or a
+  CDC-ACM line that grows past 16 MiB over several transfers stalls the
+  endpoint and is dropped.
+
+- **The SOCKET gateway ends a connection whose line passes 16 MiB.** It
+  read each SCPI line with no limit, so a client that could reach the
+  gateway (only local processes under the default loopback bind) and sent
+  bytes with no line end grew its memory without bound and ended every
+  other session with it. A line longer than 16 Mi characters now ends that
+  connection only, with a warning in the log. Lines are read a buffer at a
+  time, so a long line is taken about as fast as before the limit.
+
+- **The HiSLIP gateway holds a client to the maximum message size it
+  advertises.** A message header's 64-bit length sized the gateway's
+  buffer, and `Data` messages without a `DataEnd` were joined with no
+  limit, so a client that could reach the gateway (only local processes
+  under the default loopback bind) could make it allocate up to 2 GiB per
+  message or grow without bound, and end every other session with it. A
+  message, or a run of `Data` messages, longer than 16 MiB now gets a
+  `FatalError` and ends that connection only.
+
+- **The VXI-11 gateway refuses an oversized record before allocating it.**
+  A client that could reach the gateway (only local processes under the
+  default loopback bind) could send a 4-byte record marker announcing up
+  to 2 GiB, and the gateway allocated that much before reading a byte of
+  it, so a few such connections exhausted its memory and ended every
+  session. A record longer than the 16 MiB the gateway advertises as
+  `maxRecvSize`, plus 4 KiB for headers, now ends that connection only.
+
+- **The Management API's WebSocket needs the `write:scpi` scope.** A token
+  holding only `read:devices` could open `/v1/devices/{name}/visa` and send
+  SCPI writes and queries through it. The WebSocket now needs `write:scpi`,
+  as `POST …/query` and `POST …/write` do, and a token without it gets 403.
+  A trailing slash (`…/query/`, `…/write/`, `…/visa/`) no longer skips the
+  scope check: routing sent those paths to the same endpoints.
+
+- **The Management API's WebSocket reads a fragmented message as one.**
+  A message split across frames got the "fragmented frames are not
+  supported" error, and then each of its remaining frames was read as a
+  new request and answered with an error of its own, so the replies no
+  longer matched the requests. The whole message is now skipped and gets
+  one error.
+
+- **The WebSocket answers a blank `scpi` with `missing_scpi`.** A `query`
+  or `write` frame whose `scpi` was absent or whitespace got
+  `protocol_error`; it now gets `missing_scpi`, as `POST …/query` and
+  `POST …/write` do and as ADR 0035 says.
 
 - **The SOCKET gateway's debug trace escapes what a client sends.** Control
   characters and the Unicode line separators in a request are written as

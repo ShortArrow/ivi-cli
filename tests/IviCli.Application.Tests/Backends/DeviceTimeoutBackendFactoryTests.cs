@@ -119,7 +119,7 @@ public sealed class DeviceTimeoutBackendFactoryTests
 
         var pending = backend.QueryAsync(device, Idn, CancellationToken.None);
         time.Advance(TimeSpan.FromMilliseconds(300));
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        await Until(() => inner.Calls.Contains("close"));
         pending.IsCompleted.ShouldBeFalse();
         time.Advance(TimeSpan.FromMilliseconds(300));
 
@@ -357,6 +357,7 @@ public sealed class DeviceTimeoutBackendFactoryTests
 
         var pending = backend.QueryAsync(device, Idn, CancellationToken.None);
         time.Advance(TimeSpan.FromMilliseconds(300));
+        await Until(() => inner.Calls.Contains("close"));
         await Task.Delay(100, TestContext.Current.CancellationToken);
 
         listening.IsCompleted.ShouldBeFalse();
@@ -399,6 +400,25 @@ public sealed class DeviceTimeoutBackendFactoryTests
         (await backend.CloseAsync(device, CancellationToken.None)).ShouldBeOk();
 
         await listening.WaitAsync(Guard, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    [Spec(Standard.Adr, "0053 §4")]
+    public async Task Opening_a_device_with_a_long_timeout_is_not_cut_at_five_seconds()
+    {
+        var device = Dev(8000);
+        var (backend, inner, time) = Build(device);
+        inner.StallOpens = true;
+
+        _ = backend.OpenAsync(device, CancellationToken.None);
+        DateTimeOffset? cutAt = null;
+        using var watch = inner.LastOpenToken.Register(() => cutAt = time.GetUtcNow());
+        var start = time.GetUtcNow();
+        time.Advance(TimeSpan.FromMilliseconds(7999));
+
+        cutAt.ShouldBeNull();
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        cutAt.ShouldBe(start + TimeSpan.FromMilliseconds(8000));
     }
 
     private static Task Listen(
@@ -444,6 +464,9 @@ public sealed class DeviceTimeoutBackendFactoryTests
         /// <summary>The device timeout each open was given, in order.</summary>
         public List<Timeout> OpenedWith { get; } = [];
         public bool StallOpens { get; set; }
+
+        /// <summary>The token the last open was given; the decorator cancels it at the open's deadline.</summary>
+        public CancellationToken LastOpenToken { get; private set; }
         public bool StallQueries { get; set; }
         public bool StallWrites { get; set; }
         public bool StallReads { get; set; }
@@ -465,6 +488,7 @@ public sealed class DeviceTimeoutBackendFactoryTests
         {
             Calls.Add("open");
             OpenedWith.Add(device.Timeout);
+            LastOpenToken = ct;
             await StallIf(StallOpens, ct);
             _serviceRequests = Channel.CreateUnbounded<ServiceRequest>();
             return Result.Success<Unit, BackendError>(Unit.Value);
