@@ -66,6 +66,12 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **The HiSLIP gateway escapes an unknown sub-address before showing it.**
+  When no route matched the sub-address a client sent in `Initialize`,
+  the gateway put it into its log and into the `FatalError` text as sent,
+  so a line break in it started a forged line in a plain-text log. It now
+  shows the sub-address with control characters escaped and clipped, as
+  the SOCKET gateway already shows client input.
 - **The USB/IP gateway ends an attach whose OUT transfer passes 16 MiB.**
   A `USBIP_CMD_SUBMIT` sized the gateway's buffer from the length the host
   announced, so a host that could reach the gateway (only local processes
