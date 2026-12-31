@@ -121,7 +121,7 @@ Skipped: repeating `visa list` cannot change the outcome.
 | VD-scan-08 | found resources | `visa scan --json --add` | stdout stays parseable JSON | — | yes | |
 | VD-scan-09 | any | `--port 5025 --port 1394` | TCP sweep on those ports | — | no | |
 | VD-scan-10 | any | `--subnet 192.168.3.0/24` / malformed `--subnet foo` | sweeps that CIDR / usage error *(docs silent on malformed CIDR validation)* | — | yes | |
-| VD-scan-11 | any | `--host 10.0.0.5` | only that host probed | — | no | |
+| VD-scan-11 | any | `--host 10.0.0.5` | only that host probed | — | yes | |
 | VD-scan-12 | SOCKET instrument | `visa scan --verbose` | IDN shown per endpoint | ScanDevicesQueryHandlerTests.Handle_VerboseAttachesIdnFromSocketProbe | no | |
 | VD-scan-13 | serial ports present | `visa scan` | serial ports listed with `asrl add` hint | VisaScanCommandTests.RenderHuman_shows_a_serial_port_with_its_registration_line | no | |
 | VD-scan-14 | long sweep running | Ctrl+C | stops promptly, nothing half-registered *(docs silent on promptness and registration atomicity)* | — | no | DATA |
@@ -637,7 +637,7 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | SV-log-01 | gw has a log file | `server log gw` | last 50 lines, exit 0 | — | yes | UNTRUE |
 | SV-log-02 | gw running | `server log gw -f`, then Ctrl+C | follows new lines; Ctrl+C exits cleanly *(docs silent on clean exit on Ctrl+C)* | — | yes | |
 | SV-log-03 | gw never started, log dir exists | `server log gw` | error "no log file for server gw" *(docs silent on the missing-log error message)* | — | no | |
-| SV-log-04 | first run: log directory does not exist | `server log gw` | same clear "no log" error *(docs silent on the missing-directory behavior and error message)* | — | yes | |
+| SV-log-04 | first run: log directory does not exist | `server log gw` | same clear "no log" error *(docs silent on the missing-directory behavior and error message)* | — | no | |
 | SV-log-05 | servers `a` and `a-b` both have logs | `server log a` | shows a's log only *(docs silent on whether prefix-matching logs are excluded)* | — | yes | UNTRUE |
 | SV-log-06 | no server gw in config | `server log gw` | error "no such server" *(docs silent on the no-such-server error)* | — | yes | |
 | SV-log-07 | any | `--tail -1` / `--tail abc` | usage error, exit 2 *(docs silent on which `--tail` values are rejected)* | — | yes | |
