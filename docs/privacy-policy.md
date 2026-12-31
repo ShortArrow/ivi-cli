@@ -95,6 +95,12 @@ the author.
 
 - Device aliases: `ivicli visa remove <name>`, or edit `config.toml`.
 - Management API tokens: `ivicli api token revoke <id>` deletes the entry.
+  A command or listener killed while writing can leave a copy beside the
+  token file (`api-tokens.toml.new`, or `api-tokens.toml.tmp` from an
+  earlier version) that still holds the hash and label. The next change
+  overwrites the `.new` copy. Before deleting the `.tmp` copy, check that
+  `api-tokens.toml` exists. An earlier version killed at the wrong moment can
+  leave the `.tmp` file as the only copy of the tokens.
 - Audit log, application logs and traffic captures: delete the files.
 - All data: delete the folders and files listed in the table above.
   Uninstalling ivi-cli does not remove them.
@@ -117,7 +123,7 @@ privately as described in
 
 ## Changes
 
-Effective date: 2026-12-19. Last updated: 2026-12-19.
+Effective date: 2026-12-19. Last updated: 2027-01-01.
 
 Changes to this policy are made in this file and are visible in its Git
 history.

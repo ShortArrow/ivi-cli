@@ -1,4 +1,5 @@
 using IviCli.Application.Auth;
+using IviCli.Domain.Auth;
 using IviCli.TestKit;
 using Shouldly;
 
@@ -85,6 +86,21 @@ public sealed class ApiTokenHandlersTests
     }
 
     [Fact]
+    public async Task Create_cuts_a_long_label_before_an_emoji_that_does_not_fit()
+    {
+        var fits = new string('x', 63);
+
+        var report = (
+            await new CreateApiTokenCommandHandler(new FakeApiTokenStore()).HandleAsync(
+                new CreateApiTokenCommand(fits + "\U0001F600"),
+                TestContext.Current.CancellationToken
+            )
+        ).ShouldBeOk();
+
+        report.Stored.Label.ShouldBe(fits);
+    }
+
+    [Fact]
     public async Task Create_surfaces_store_save_failure()
     {
         var store = new FakeApiTokenStore();
@@ -97,6 +113,48 @@ public sealed class ApiTokenHandlersTests
         );
 
         result.ShouldBeError().ShouldBeOfType<ApiTokenStoreWriteFailure>();
+    }
+
+    [Fact]
+    public async Task Revoke_that_cannot_be_written_fails_and_keeps_the_token()
+    {
+        var store = new FakeApiTokenStore();
+        var created = (
+            await new CreateApiTokenCommandHandler(store).HandleAsync(
+                new CreateApiTokenCommand("x"),
+                TestContext.Current.CancellationToken
+            )
+        ).ShouldBeOk();
+        store.FailNextSaveWith("disk full");
+
+        var result = await new RevokeApiTokenCommandHandler(store).HandleAsync(
+            new RevokeApiTokenCommand(created.Stored.Id),
+            TestContext.Current.CancellationToken
+        );
+
+        result.ShouldBeError().ShouldBeOfType<RevokeApiTokenStoreFailure>();
+        store.Current.Tokens.ShouldBe([created.Stored]);
+    }
+
+    [Fact]
+    public async Task Revoke_leaves_no_token_with_the_id()
+    {
+        var token = new ApiToken("abc123", "one", "", DateTimeOffset.UnixEpoch, null);
+        var store = new FakeApiTokenStore(
+            ApiTokenDocument
+                .Empty.Add(token)
+                .Add(token with { Id = "ABC123", HashHex = "two" })
+                .Add(token with { Id = "other", HashHex = "three" })
+        );
+
+        (
+            await new RevokeApiTokenCommandHandler(store).HandleAsync(
+                new RevokeApiTokenCommand("abc123"),
+                TestContext.Current.CancellationToken
+            )
+        ).ShouldBeOk();
+
+        store.Current.Tokens.Select(t => t.Id).ShouldBe(["other"]);
     }
 
     [Fact]

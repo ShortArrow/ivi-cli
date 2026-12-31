@@ -39,9 +39,39 @@ ivicli_pat_<base64url(32 random bytes)>
   - Windows: `%LOCALAPPDATA%\ivi-cli\auth\`
 - Override: `IVICLI_AUTH_DIR` environment variable.
 - Layout: one `[[token]]` table per entry with
-  `id` / `hash` / `label` / `createdAt` / `lastUsedAt?`.
-- Atomic write: `<path>.tmp` → move. Same pattern as
-  `TomlScenarioStore`.
+  `id` / `hash` / `label` / `createdAt` / `lastUsedAt?` /
+  `scopes?` / `expiresAt?`.
+- **Strict reading:** The store reads only `[[token]]` tables with the keys
+  `id`, `hash`, `label`, `createdAt`, `lastUsedAt`, `scopes`, and `expiresAt`.
+  Each key appears once per table. Dates are quoted strings in the form
+  `yyyy-MM-ddTHH:mm:ss`, with an optional fraction and an optional offset.
+  They are read as UTC when no offset is given. When present, `scopes` is a
+  non-empty list of strings. An unknown key or a known key in another form
+  makes the whole file unreadable, and the error names the key. This prevents
+  a token from being read as absent, a scoped token as unrestricted, or an
+  expiring token as never expiring. It also prevents the next write from
+  dropping the entry.
+- **Atomic write:** The listener and every `api token` command share the
+  file. A change reads, changes and writes the document while holding
+  `<path>.lock`. The operating system holds the lock and releases it when
+  the holder ends. The lock file remains in place. No caller can save a
+  document read earlier. New content goes to `<path>.new`, which replaces
+  the token file in one step, so a reader never finds the file missing.
+  On Windows this uses a rename with POSIX semantics because the ordinary
+  move is refused while anybody reads the file.
+
+  On any Windows volume, a program that keeps the file open without sharing
+  delete makes the change fail after short retries. The change is then not
+  reported as done. A Windows volume that lacks the POSIX rename falls back
+  to the ordinary move. There, a reader that keeps the file open makes the
+  change fail in the same way.
+
+  On Unix the lock is advisory: it binds the programs that take it, which
+  are the listener and the `api token` commands of this version and later.
+
+  The aim is that no token comes back and none is lost through writers
+  running at once. Revoking the last token still leaves a store without
+  tokens.
 
 ### 3. Bypass list
 
@@ -62,6 +92,12 @@ unless one of:
 The gate runs **before** the listener binds, so a misconfigured
 operator gets a remediation message immediately instead of an
 exposed listener.
+
+When the token file exists but is not in the form the program writes or
+cannot be read, `api start` refuses to start with exit code 4 on every
+address, including with `--allow-anonymous`, because it cannot know whether
+tokens are configured. A file without tokens, which revoking the last token
+leaves, is an empty store and follows ADR 0034 §5 on loopback.
 
 ### 5. Validation paths
 
@@ -85,11 +121,12 @@ side-channels.
 
 ### 7. Last-used touch
 
-On a successful match the middleware fires-and-forgets a `SaveAsync`
-that updates `LastUsedAt` on the matching token. The request is never
-blocked by the touch; if the save fails the operator simply sees a
-stale value in `ivicli api token list`. v2 may add structured logging
-for the failure.
+The request proceeds without waiting for the last-used update. The update
+applies to the current document through the store, so it cannot bring back
+a token removed since the authentication read. It is attempted at most once
+a minute for each token and listener, whether or not the write succeeds.
+The time in `api token list` can therefore be up to a minute old, or older
+when the write fails.
 
 ### 8. Error envelope
 

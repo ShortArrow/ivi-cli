@@ -3,6 +3,7 @@ using System.CommandLine;
 using System.Globalization;
 using System.Text.Json;
 using IviCli.Application.Auth;
+using IviCli.Application.Logging;
 using IviCli.Domain;
 using IviCli.Domain.Auth;
 using Microsoft.Extensions.DependencyInjection;
@@ -92,7 +93,9 @@ public static class ApiTokenCommand
                 )
                 {
                     var err = ((Result<CreateApiTokenReport, ApiTokenStoreError>.Error)result).Err;
-                    Console.Error.WriteLine($"error: token store failed: {err.Message}");
+                    Console.Error.WriteLine(
+                        $"error: token store failed: {IviErrorMessages.Render(err)}"
+                    );
                     return ExitCodeMapper.ConfigurationError;
                 }
                 var displayLabel = string.IsNullOrEmpty(report.Stored.Label)
@@ -193,7 +196,9 @@ public static class ApiTokenCommand
                     var err = (
                         (Result<ImmutableArray<ApiToken>, ApiTokenStoreError>.Error)result
                     ).Err;
-                    Console.Error.WriteLine($"error: token store failed: {err.Message}");
+                    Console.Error.WriteLine(
+                        $"error: token store failed: {IviErrorMessages.Render(err)}"
+                    );
                     return ExitCodeMapper.ConfigurationError;
                 }
                 if (json)
@@ -287,7 +292,8 @@ public static class ApiTokenCommand
             error switch
             {
                 RevokeApiTokenUnknown u => $"error: no API token with id '{u.Id}'.",
-                RevokeApiTokenStoreFailure s => $"error: token store failed: {s.Inner.Message}",
+                RevokeApiTokenStoreFailure s =>
+                    $"error: token store failed: {IviErrorMessages.Render(s.Inner)}",
                 _ => "error: revoke failed.",
             }
         );

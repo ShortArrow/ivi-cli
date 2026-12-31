@@ -4,20 +4,25 @@ using System.IO.Abstractions;
 using IviCli.Application.Auth;
 using IviCli.Domain;
 using IviCli.Domain.Auth;
+using IviCli.Infrastructure.IO;
 using Tomlyn;
 using Tomlyn.Model;
+using Tomlyn.Parsing;
 
 namespace IviCli.Infrastructure.Auth;
 
 /// <summary>
 /// File-backed <see cref="IApiTokenStore"/>. Persists the document to
-/// a single TOML file with the atomic-write pattern other stores use
-/// (write <c>.tmp</c>, move over). Missing file returns
+/// a single TOML file, replaced in one step under a lock file that every
+/// writer takes. Missing file returns
 /// <see cref="ApiTokenDocument.Empty"/> — operators have not yet
 /// minted any tokens.
 /// </summary>
 public sealed class TomlApiTokenStore : IApiTokenStore
 {
+    private static readonly TimeSpan WriterLockTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(10);
+
     private readonly IFileSystem _fs;
     private readonly string _path;
 
@@ -33,24 +38,12 @@ public sealed class TomlApiTokenStore : IApiTokenStore
     {
         try
         {
-            if (!_fs.File.Exists(_path))
-            {
-                return Result.Success<ApiTokenDocument, ApiTokenStoreError>(ApiTokenDocument.Empty);
-            }
-            var text = await _fs.File.ReadAllTextAsync(_path, ct);
-            var model = TomlSerializer.Deserialize<TomlTable>(text, TomlModelContext.Default)
-                ?? new TomlTable();
-            var tokens = ImmutableArray.CreateBuilder<ApiToken>();
-            if (model.TryGetValue("token", out var raw) && raw is TomlTableArray array)
-            {
-                foreach (var t in array)
-                {
-                    tokens.Add(Read(t));
-                }
-            }
-            return Result.Success<ApiTokenDocument, ApiTokenStoreError>(
-                new ApiTokenDocument(tokens.ToImmutable())
-            );
+            var text = await RetryWhileHeldAsync(() => ReadTextAsync(ct), ct);
+            return Result.Success<ApiTokenDocument, ApiTokenStoreError>(Read(text));
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return Result.Success<ApiTokenDocument, ApiTokenStoreError>(ApiTokenDocument.Empty);
         }
         catch (Exception ex)
         {
@@ -61,8 +54,8 @@ public sealed class TomlApiTokenStore : IApiTokenStore
     }
 
     /// <inheritdoc/>
-    public async Task<Result<Unit, ApiTokenStoreError>> SaveAsync(
-        ApiTokenDocument document,
+    public async Task<Result<ApiTokenDocument, ApiTokenStoreError>> UpdateAsync(
+        Func<ApiTokenDocument, ApiTokenDocument> change,
         CancellationToken ct
     )
     {
@@ -73,56 +66,216 @@ public sealed class TomlApiTokenStore : IApiTokenStore
             {
                 _fs.Directory.CreateDirectory(directory);
             }
-            var tmp = _path + ".tmp";
-            await _fs.File.WriteAllTextAsync(tmp, Serialize(document), ct);
-            if (_fs.File.Exists(_path))
+            using var writerLock = await AcquireWriterLockAsync(ct);
+            var loaded = await LoadAsync(ct);
+            if (
+                loaded is not Result<ApiTokenDocument, ApiTokenStoreError>.Ok { Value: var current }
+            )
             {
-                _fs.File.Delete(_path);
+                return loaded;
             }
-            _fs.File.Move(tmp, _path);
-            return Result.Success<Unit, ApiTokenStoreError>(Unit.Value);
+            var updated = change(current);
+            if (!ReferenceEquals(updated, current))
+            {
+                await ReplaceAsync(ReadableText(updated), ct);
+            }
+            return Result.Success<ApiTokenDocument, ApiTokenStoreError>(updated);
         }
         catch (Exception ex)
         {
-            return Result.Failure<Unit, ApiTokenStoreError>(
+            return Result.Failure<ApiTokenDocument, ApiTokenStoreError>(
                 new ApiTokenStoreWriteFailure(ex.Message, ex)
             );
         }
     }
 
-    private static ApiToken Read(TomlTable table)
+    /// <summary>
+    /// Waits until no other writer, in this process or another, holds the
+    /// lock file, and takes it. The operating system releases it when the
+    /// holder ends, however it ends. The file is left in place: deleting it
+    /// would let two writers each hold a lock on a different file.
+    /// </summary>
+    private async Task<IDisposable> AcquireWriterLockAsync(CancellationToken ct)
     {
-        var id = (string)table["id"];
-        var hash = (string)table["hash"];
-        var label = table.TryGetValue("label", out var labelObj) ? (string)labelObj : "";
-        var createdAt = DateTimeOffset.Parse(
-            (string)table["createdAt"],
-            CultureInfo.InvariantCulture
-        );
-        DateTimeOffset? lastUsedAt = null;
-        if (table.TryGetValue("lastUsedAt", out var luObj) && luObj is string luStr)
+        var deadline = Environment.TickCount64 + (long)WriterLockTimeout.TotalMilliseconds;
+        while (true)
         {
-            lastUsedAt = DateTimeOffset.Parse(luStr, CultureInfo.InvariantCulture);
-        }
-        var scopes = ImmutableArray<string>.Empty;
-        if (table.TryGetValue("scopes", out var scopesObj) && scopesObj is TomlArray scopesArray)
-        {
-            var builder = ImmutableArray.CreateBuilder<string>();
-            foreach (var entry in scopesArray)
+            try
             {
-                if (entry is string s)
-                {
-                    builder.Add(s);
-                }
+                return _fs.FileStream.New(
+                    _path + ".lock",
+                    FileMode.OpenOrCreate,
+                    FileAccess.ReadWrite,
+                    FileShare.None
+                );
             }
-            scopes = builder.ToImmutable();
+            catch (IOException) when (Environment.TickCount64 < deadline)
+            {
+                await Task.Delay(RetryDelay, ct);
+            }
         }
-        DateTimeOffset? expiresAt = null;
-        if (table.TryGetValue("expiresAt", out var expObj) && expObj is string expStr)
+    }
+
+    /// <summary>
+    /// Writes <paramref name="text"/> beside the token file and replaces that
+    /// file by it. The name beside it is always the same, so that what a killed
+    /// writer left there is overwritten; the lock keeps two writers off it.
+    /// </summary>
+    private async Task ReplaceAsync(string text, CancellationToken ct)
+    {
+        var next = _path + ".new";
+        try
         {
-            expiresAt = DateTimeOffset.Parse(expStr, CultureInfo.InvariantCulture);
+            await RetryWhileHeldAsync(
+                async () =>
+                {
+                    await _fs.File.WriteAllTextAsync(next, text, ct);
+                    FileReplacement.Replace(_fs, next, _path);
+                    return Unit.Value;
+                },
+                ct
+            );
         }
-        return new ApiToken(id, hash, label, createdAt, lastUsedAt, scopes, expiresAt);
+        catch
+        {
+            _fs.File.Delete(next);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="access"/>, trying again briefly while another
+    /// program holds the token file open; Windows refuses the access then.
+    /// </summary>
+    private static async Task<T> RetryWhileHeldAsync<T>(Func<Task<T>> access, CancellationToken ct)
+    {
+        const int Attempts = 20;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await access();
+            }
+            catch (Exception ex)
+                when (attempt < Attempts
+                    && ex is IOException or UnauthorizedAccessException
+                    && ex is not (FileNotFoundException or DirectoryNotFoundException)
+                )
+            {
+                await Task.Delay(RetryDelay, ct);
+            }
+        }
+    }
+
+    private async Task<string> ReadTextAsync(CancellationToken ct)
+    {
+        // Without sharing delete, Windows refuses to replace the file while it
+        // is read.
+        using var stream = _fs.FileStream.New(
+            _path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete
+        );
+        using var reader = new StreamReader(stream);
+        return await reader.ReadToEndAsync(ct);
+    }
+
+    /// <summary>
+    /// Reads only what <see cref="Serialize"/> writes. Anything else is an
+    /// error: passing over it would read a token as absent, as unrestricted
+    /// or as never expiring, and the next write would drop it.
+    /// </summary>
+    private static ApiTokenDocument Read(string text)
+    {
+        // The serializer lets the last of two equal keys win.
+        _ = SyntaxParser.ParseStrict(text);
+        var model = TomlSerializer.Deserialize<TomlTable>(text, TomlModelContext.Default)
+            ?? new TomlTable();
+        RefuseOtherKeys(model, "token");
+        if (!model.TryGetValue("token", out var raw))
+        {
+            return ApiTokenDocument.Empty;
+        }
+        var tables = raw as TomlTableArray ?? throw Unexpected("token");
+        return new ApiTokenDocument(tables.Select(ReadToken).ToImmutableArray());
+    }
+
+    private static ApiToken ReadToken(TomlTable table)
+    {
+        RefuseOtherKeys(
+            table,
+            "id",
+            "hash",
+            "label",
+            "createdAt",
+            "lastUsedAt",
+            "scopes",
+            "expiresAt"
+        );
+        return new ApiToken(
+            Text(table, "id") ?? throw Missing("id"),
+            Text(table, "hash") ?? throw Missing("hash"),
+            Text(table, "label") ?? "",
+            Instant(table, "createdAt") ?? throw Missing("createdAt"),
+            Instant(table, "lastUsedAt"),
+            Scopes(table),
+            Instant(table, "expiresAt")
+        );
+    }
+
+    private static string? Text(TomlTable table, string key) =>
+        table.TryGetValue(key, out var value) ? value as string ?? throw Unexpected(key) : null;
+
+    private static DateTimeOffset? Instant(TomlTable table, string key) =>
+        Text(table, key) switch
+        {
+            null => null,
+            var text
+                when DateTimeOffset.TryParseExact(
+                    text,
+                    "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal,
+                    out var instant
+                ) => instant,
+            _ => throw Unexpected(key),
+        };
+
+    private static ImmutableArray<string> Scopes(TomlTable table)
+    {
+        if (!table.TryGetValue("scopes", out var value))
+        {
+            return ImmutableArray<string>.Empty;
+        }
+        return value is TomlArray { Count: > 0 } scopes
+            ? scopes.Select(s => s as string ?? throw Unexpected("scopes")).ToImmutableArray()
+            : throw Unexpected("scopes");
+    }
+
+    private static void RefuseOtherKeys(TomlTable table, params string[] known)
+    {
+        if (table.Keys.FirstOrDefault(key => !known.Contains(key)) is { } other)
+        {
+            throw new FormatException($"'{other}' is not a known key");
+        }
+    }
+
+    private static FormatException Unexpected(string key) =>
+        new($"'{key}' does not have the form this program writes");
+
+    private static FormatException Missing(string key) => new($"a token has no '{key}'");
+
+    /// <summary>
+    /// The text for <paramref name="document"/>, read back before anything is
+    /// replaced: TOML has no form for some labels, and one of them would make
+    /// every token in the file unreadable.
+    /// </summary>
+    private static string ReadableText(ApiTokenDocument document)
+    {
+        var text = Serialize(document);
+        _ = Read(text);
+        return text;
     }
 
     private static string Serialize(ApiTokenDocument document)

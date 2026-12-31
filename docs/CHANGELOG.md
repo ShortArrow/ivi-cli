@@ -6,6 +6,39 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ## [Unreleased]
 
+### Security
+
+- **Revoked API tokens remain revoked during concurrent requests.** Earlier
+  versions could let a revoked token work again, lose other tokens, or leave
+  the token file empty or missing. An empty or missing token file makes the
+  next `api start` on loopback accept requests without a token. A revived or
+  lost token does not.
+
+  Upgrade steps are:
+
+  1. Stop every listener of an earlier version. `api stop` stops at most one
+     listener and can say "not running" while another still runs. Check for
+     remaining `ivicli` processes and end their listeners by hand.
+  2. Do not run `api token` commands of an earlier version beside the new
+     one.
+  3. If `api-tokens.toml` is missing and `api-tokens.toml.tmp` exists beside
+     it, rename the `.tmp` file to `api-tokens.toml`. An earlier version
+     killed at the wrong moment leaves the tokens there.
+  4. Run `api token list`.
+  5. Revoke again what should be gone.
+  6. Create the tokens that are missing.
+  7. If `api token list` shows no tokens, create one, unless requests without
+     a token are wanted.
+  8. Run `api start`.
+
+  If `api token list` fails, correct the key or line that the error names and
+  run it again. Only if that is not possible, move `api-tokens.toml` out of
+  the auth directory and create the tokens again.
+
+- `api token revoke <id>` removes every token with that id. Two tokens can
+  share an id because it uses the first six hex digits of the hash. When
+  tokens share an id, the command prints the label of the first token only.
+
 ### Added
 
 - **`mock serve` makes a scenario reachable in one command.**
@@ -64,7 +97,30 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   takes effect on the next connection, where it took effect one connection
   later before.
 
+- **`api start` refuses to start when the token file cannot be read.** It
+  accepts only `[[token]]` tables with the keys `id`, `hash`, `label`,
+  `createdAt`, `lastUsedAt`, `scopes`, and `expiresAt`, in the form that
+  `api token` writes them, as described in ADR 0036, section 2. Any other
+  file, such as one edited by hand with an unknown key, makes `api start`
+  and the `api token` commands exit with code 4. A running listener answers
+  401. Before, such entries were passed over, so a token could be read as
+  absent, unrestricted, or never expiring.
+
+- A lock file named `api-tokens.toml.lock` appears beside the token file and
+  stays there.
+
+- **Last-used time is recorded at most once a minute for each token and
+  listener.**
+
 ### Fixed
+
+- Token labels with U+FFFD or half of a UTF-16 surrogate pair now make
+  `api token create` exit with code 4 and leave the file unchanged. Before,
+  the command reported success and no command could read the file afterwards.
+  Labels cut at 64 characters no longer split a UTF-16 surrogate pair.
+
+- `api token create`, `list`, and `revoke` now print the reason when the
+  token file cannot be read or written.
 
 - **Human `visa scan` output now escapes and clips the scanned device's
   `*IDN?` identity.** The `*IDN?` reply, shown with `visa scan --verbose`,
