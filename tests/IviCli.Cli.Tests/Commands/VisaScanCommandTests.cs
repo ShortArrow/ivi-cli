@@ -190,6 +190,37 @@ public sealed class VisaScanCommandTests
         VisaScanCommand.RenderHuman(new ScanResult([])).ShouldBe(["(no resources discovered)"]);
     }
 
+    [Fact]
+    public void RenderHuman_escapes_an_identity_a_peer_sent()
+    {
+        var scan = ScanOf(
+            Discovered(
+                "TCPIP::10.0.0.9::5025::SOCKET",
+                idn: "ACME\u001b[2J\r\nerror: forged\u202e",
+                detail: "probe\u001b]0;t\u0007"
+            )
+        );
+
+        VisaScanCommand
+            .RenderHuman(scan)
+            .ShouldBe([
+                "[1] 10.0.0.9",
+                "      TCPIP0::10.0.0.9::5025::SOCKET   [ACME\\u001B[2J\\u000D\\u000Aerror: forged\\u202E]   (probe\\u001B]0;t\\u0007)",
+            ]);
+    }
+
+    [Fact]
+    public void RenderHuman_clips_a_long_identity()
+    {
+        var idn = new string('A', 5000);
+
+        var lines = VisaScanCommand.RenderHuman(
+            ScanOf(Discovered("TCPIP::10.0.0.9::5025::SOCKET", idn: idn))
+        );
+
+        lines[^1].ShouldEndWith($"[{new string('A', 200)}… (5000 chars)]");
+    }
+
     private static ScanResult ScanOf(params DiscoveredResource[] resources) => new([.. resources]);
 
     private static DiscoveredResource Discovered(

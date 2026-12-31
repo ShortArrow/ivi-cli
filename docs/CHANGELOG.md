@@ -66,6 +66,13 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **Human `visa scan` output now escapes and clips network text.** The
+  `*IDN?` reply and detail text were printed as received, so an unchosen
+  device could write escape sequences or forged lines to the terminal. They
+  now use the error line's escaping and clipping: control, format, separator
+  characters and lone surrogates become `\uXXXX` or `\UXXXXXXXX`, with 200
+  UTF-16 code units followed by `… (N chars)`. `visa scan --json` is
+  unchanged.
 - **`visa query`, `visa read` and `visa write` append a backend reason that has
   anything left after trailing full stops and whitespace are removed to
   `error: transport failure during <op>.` when the backend reports a
