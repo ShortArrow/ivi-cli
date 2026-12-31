@@ -72,6 +72,9 @@ public sealed class TransportFailureMessageTests
     [InlineData(".")]
     [InlineData("...")]
     [InlineData(" ")]
+    [InlineData(". .")]
+    [InlineData("... ...")]
+    [InlineData(".\u00A0.\u3000")]
     public void A_reason_of_only_full_stops_or_spaces_keeps_the_plain_line(string reason)
     {
         TransportFailureMessage
@@ -93,6 +96,14 @@ public sealed class TransportFailureMessageTests
         TransportFailureMessage
             .For("read", new TransportDisconnected("温度 \U0001F600"))
             .ShouldBe("error: transport failure during read: 温度 \U0001F600.");
+    }
+
+    [Fact]
+    public void A_null_reason_keeps_the_plain_line()
+    {
+        TransportFailureMessage
+            .For("query", new TransportDisconnected(null!))
+            .ShouldBe("error: transport failure during query.");
     }
 
     [Fact]

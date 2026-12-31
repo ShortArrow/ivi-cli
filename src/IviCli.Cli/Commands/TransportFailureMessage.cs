@@ -17,11 +17,20 @@ public static class TransportFailureMessage
     /// <param name="operation">The operation, such as <c>query</c>.</param>
     /// <param name="inner">The backend's error.</param>
     public static string For(string operation, BackendError inner) =>
-        inner is TransportDisconnected disconnected
-        && disconnected.Reason.TrimEnd().TrimEnd('.') is { Length: > 0 } reason
-        && !string.IsNullOrWhiteSpace(reason)
+        inner is TransportDisconnected { Reason: { } raw }
+        && TrimTrailingFiller(raw) is { Length: > 0 } reason
             ? $"error: transport failure during {operation}: {Escape(reason)}."
             : $"error: transport failure during {operation}.";
+
+    private static string TrimTrailingFiller(string text)
+    {
+        var end = text.Length;
+        while (end > 0 && (text[end - 1] == '.' || char.IsWhiteSpace(text[end - 1])))
+        {
+            end--;
+        }
+        return text[..end];
+    }
 
     /// <summary>
     /// Writes each control character as <c>\xNN</c>, and each format
