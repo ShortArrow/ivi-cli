@@ -28,7 +28,9 @@ internal sealed class ConsoleSafeFormatter(ITextFormatter inner) : ITextFormatte
                 logEvent.Level,
                 exception: null,
                 Parser.Parse(DisplayText.Escape(logEvent.MessageTemplate.Text)),
-                logEvent.Properties.Select(p => new LogEventProperty(p.Key, Clean(p.Value)))
+                logEvent.Properties.Select(p => new LogEventProperty(p.Key, Clean(p.Value))),
+                logEvent.TraceId ?? default,
+                logEvent.SpanId ?? default
             ),
             output
         );

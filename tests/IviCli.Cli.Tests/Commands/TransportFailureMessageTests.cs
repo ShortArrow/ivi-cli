@@ -33,7 +33,9 @@ public sealed class TransportFailureMessageTests
     {
         TransportFailureMessage
             .For("query", new TransportDisconnected("bad\u001b[2J\r\nerror: forged"))
-            .ShouldBe("error: transport failure during query: bad\\u001B[2J\\u000D\\u000Aerror: forged.");
+            .ShouldBe(
+                "error: transport failure during query: bad\\u001B[2J\\u000D\\u000Aerror: forged."
+            );
     }
 
     [Fact]

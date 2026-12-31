@@ -115,6 +115,27 @@ public sealed class ConsoleLogLineTests
     }
 
     [Fact]
+    public void The_json_line_keeps_the_trace_and_span_ids()
+    {
+        var trace = System.Diagnostics.ActivityTraceId.CreateRandom();
+        var span = System.Diagnostics.ActivitySpanId.CreateRandom();
+        var e = new LogEvent(
+            DateTimeOffset.UnixEpoch,
+            LogEventLevel.Error,
+            null,
+            new MessageTemplateParser().Parse("x"),
+            [],
+            trace,
+            span
+        );
+
+        var line = Render(true, e);
+
+        line.ShouldContain($"\"@tr\":\"{trace.ToHexString()}\"");
+        line.ShouldContain($"\"@sp\":\"{span.ToHexString()}\"");
+    }
+
+    [Fact]
     public void Ordinary_text_and_numbers_are_kept()
     {
         Render(

@@ -48,20 +48,23 @@ Both Phase 1 sinks are enabled by default. `--quiet` and `--log-file` modify con
 
 ### 4. Format
 
-- **Console (stderr)** — human-readable, lightly colored, compact:
+- **Console (stderr)** — human-readable, plain text, compact:
 
   ```
   [10:23:45 INF] visa.scan completed devices=3
   [10:23:47 WRN] device 'psu1' not found
   ```
 
-- **The console sink escapes and clips text values.** Control, format, line
-  and paragraph separator characters, and lone surrogates are written as
-  `\uNNNN`, or `\UNNNNNNNN` above U+FFFF. Text is clipped to 200 UTF-16 code
-  units, without splitting a surrogate pair, and includes the full length
-  when clipped. Numeric values remain numeric. This applies to both human
-  readable and JSON console formats. Exceptions are omitted from the console
-  event and retained by the file sink.
+- **The console sink escapes message templates and text values.** Message
+  templates are escaped but not clipped. Text property values are escaped
+  and clipped to 200 UTF-16 code units, without splitting a surrogate
+  pair, and include the full length when clipped. Numeric values remain
+  numeric. This applies to both human-readable and JSON console formats.
+  Exceptions are omitted from the console event and retained by the file
+  sink. Trace and span IDs still appear in JSON console output.
+
+- The top-level `fatal:` line and System.CommandLine's default handler for an
+  exception thrown inside a command still print raw text; this is unchanged.
 
 - **File** — structured JSON, one record per line (CLEF-compatible):
 
@@ -140,11 +143,17 @@ The CLI's data output (`--json` blobs, human-readable result text) goes to **std
 Reaffirming ADRs 0014 and 0017:
 
 - VOs use `ToLogString()` to mask hostnames, serial numbers, and other instrument internals.
-- `visa query`, `visa read` and `visa write` can put a disconnected
-  backend's reason in the error line, after trailing full stops and
-  whitespace are removed. The reason is escaped and clipped; exceptions are
-  not echoed to stdout or stderr.
-- The `--json` payload is governed by the explicit-whitelist rule in ADR 0017 §7; it is not a logging surface.
+- `visa query`, `visa read` and `visa write` can put a disconnected backend's
+  reason in the error line, after trailing full stops and whitespace are
+  removed. The reason is escaped and clipped; the clip length is the length
+  after that removal. The reason can contain an exception's message from the
+  backend, which is also escaped and clipped. The console log sink does not
+  echo exceptions; the top-level `fatal:` line and the command-line library's
+  default handler for an exception thrown inside a command still print raw
+  exception text to stderr.
+
+- The `--json` payload is governed by the explicit-whitelist rule in ADR 0017
+  §7; it is not a logging surface.
 
 ### 13. Configuration locus
 
