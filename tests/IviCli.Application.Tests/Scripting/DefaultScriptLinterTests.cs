@@ -57,6 +57,18 @@ public sealed class DefaultScriptLinterTests
     }
 
     [Fact]
+    public async Task LintAsync_shows_a_snippet_of_exactly_80_characters_whole()
+    {
+        var linter = new DefaultScriptLinter();
+        var line = "NOTAROOT:" + new string('A', 70) + "?";
+        line.Length.ShouldBe(80);
+
+        var findings = await linter.LintAsync(Parse(line), TestContext.Current.CancellationToken);
+
+        findings.ShouldHaveSingleItem().Snippet.ShouldBe(line);
+    }
+
+    [Fact]
     public async Task LintAsync_only_surfaces_unknown_rows_in_mixed_script()
     {
         var linter = new DefaultScriptLinter();

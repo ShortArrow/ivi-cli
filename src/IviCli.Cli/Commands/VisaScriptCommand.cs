@@ -2,6 +2,7 @@ using System.CommandLine;
 using IviCli.Application.Logging;
 using IviCli.Application.Scripting;
 using IviCli.Domain;
+using IviCli.Domain.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -87,7 +88,8 @@ public static class VisaScriptCommand
         };
     }
 
-    private static string UserFacingMessage(ScriptDeviceError error) =>
+    /// <summary>The stderr line for a failed script.</summary>
+    public static string UserFacingMessage(ScriptDeviceError error) =>
         error switch
         {
             ScriptDeviceParseFailure p => ScriptParseMessage.For(p.Inner),
@@ -97,9 +99,9 @@ public static class VisaScriptCommand
             ScriptDeviceUnknown u => $"error: no device named '{u.Name.Value}'.",
             ScriptDeviceTransportFailure t => $"error: transport failure on script line {t.Line}.",
             ScriptDeviceAssertFailure a =>
-                $"error: assert /{a.Pattern}/ failed on line {a.Line} (actual: {a.Actual}).",
+                $"error: assert /{a.Pattern}/ failed on line {a.Line} (actual: {DisplayText.Clip(a.Actual)}).",
             ScriptDeviceValuesFailure v =>
-                $"error: values {v.Pattern} failed on line {v.Line}: {v.Reason} (response: {v.Actual}).",
+                $"error: values {v.Pattern} failed on line {v.Line}: {DisplayText.Clip(v.Reason)} (response: {DisplayText.Clip(v.Actual)}).",
             ScriptDeviceStoreFailure => "error: configuration storage failed.",
             _ => "error: script execution failed.",
         };

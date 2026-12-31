@@ -438,6 +438,27 @@ public sealed class CdcAcmExportTests
         Encoding.ASCII.GetString(plain.Payload).ShouldBe(UsbIpBench.IdnResponse + "\n");
     }
 
+    [Fact]
+    public async Task A_line_grown_past_16_MiB_stalls_the_endpoint_and_the_attach_stays()
+    {
+        await using var bench = await UsbIpBench.StartCdcAcmAsync();
+        var client = await bench.ImportAsync(UsbIpBench.CdcAcmBusId);
+        var mebibyte = new byte[1024 * 1024];
+        Array.Fill(mebibyte, (byte)'x');
+
+        for (var i = 0; i < 16; i++)
+        {
+            (await client.BulkOutAsync(mebibyte, bench.Token)).Reply.Status.ShouldBe(0);
+        }
+        var refused = await client.BulkOutAsync("x"u8.ToArray(), bench.Token);
+
+        refused.Reply.Status.ShouldBe(UsbControlPipe.EndpointStalledStatus);
+        var written = await client.BulkOutAsync(Line("*IDN?"), bench.Token);
+        written.Reply.Status.ShouldBe(0);
+        var answer = await client.BulkInAsync(bufferLength: 512, bench.Token);
+        Encoding.ASCII.GetString(answer.Payload).ShouldBe(UsbIpBench.IdnResponse + "\n");
+    }
+
     private static byte[] Line(string scpi) => Encoding.ASCII.GetBytes(scpi + "\n");
 
     private static Task<SubmitReply> SetControlLineStateAsync(

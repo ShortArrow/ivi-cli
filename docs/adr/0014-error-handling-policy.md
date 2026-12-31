@@ -165,7 +165,7 @@ Conventions:
 
 - **`Message`** is a constant or templated English string with `{Placeholder}` markers consumed by structured logging. It must not embed unmasked sensitive data; embed VOs and let `ToLogString()` do the masking.
 - **`LogArgs`** carries the placeholder values. VOs implementing `ToLogString()` (ADR 0017) are emitted via that method when the logger invokes their `ToString()` substitute.
-- **`Cause`** is included for adapter-converted exceptions so the original stack trace is captured in structured logs; it is never echoed to stdout / stderr.
+- **`Cause`** (the exception object and its stack) is written to the file log, never by the console log sink; however, a backend may copy an exception’s message into a reason value, so the VISA query/read/write `error:` line and console log line show that reason escaped and clipped by `DisplayText`, while the top-level `fatal:` line and System.CommandLine’s default exception handler still print exception text to stderr.
 - **Default `Level`**: `DeviceError` / `ConfigError` → `Warning`; `BackendError` → `Error`; `Unknown` / uncaught → `Critical`. Individual variants may override.
 
 Single logging point implies **no `LogError` calls in handlers, adapters, or domain code**. Adapters log nothing on success; on failure they return a `Result.Error` whose `Cause` carries the original exception.
