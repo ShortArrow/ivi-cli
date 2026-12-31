@@ -113,7 +113,7 @@ Skipped: repeating `visa list` cannot change the outcome.
 |---|---|---|---|---|---|---|
 | VD-scan-01 | instruments on LAN | `visa scan` | grouped list by host (PRD §6.2 sample) | VisaScanCommandTests.RenderHuman_keeps_the_header_and_children_for_a_multi_path_host | no | |
 | VD-scan-02 | nothing found / no network | `visa scan` | says nothing found, exit 0 | VisaScanCommandTests.RenderHuman_reports_an_empty_scan | no | |
-| VD-scan-03 | every discovery backend fails | `visa scan` | "scan failed", transport exit *(docs silent on the all-backends-failed message and exit code)* | ScanDevicesQueryHandlerTests.Handle_WhenAllScannersFail_PropagatesFailure | no | |
+| VD-scan-03 | every discovery backend fails | `visa scan` | "scan failed", transport exit *(docs silent on the all-backends-failed message and exit code)* | ScanDevicesQueryHandlerTests.Handle_WhenAllScannersFail_PropagatesFailure (with fake backends; none that ships reports a failure) | yes | UNTRUE |
 | VD-scan-04 | any | `visa scan --json` | valid JSON on stdout | VisaScanCommandTests.RenderJson_escapes_the_resource_the_idn_and_the_detail | no | |
 | VD-scan-05 | found resources | `visa scan --add` | each registered under derived alias; taken aliases skipped; summary *(docs silent on the summary)* | VisaScanCommandTests.DeriveAlias_always_yields_a_registrable_device_name (alias only) | no | |
 | VD-scan-06 | found resources | `visa scan --add` twice | second run skips all ("Existing names are skipped") | — | no | |
@@ -149,7 +149,7 @@ Skipped: repeating `visa list` cannot change the outcome.
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
 | VD-status-01 | psu1 online | `visa status psu1` | shows online yes, response time, and IDN *(docs silent on the online yes value)* | DefaultDeviceStatusProbeTests.ProbeAsync_returns_online_when_idn_query_succeeds | no | |
-| VD-status-02 | psu1 offline / no network | `visa status psu1` | shows online no and a failure reason, not "yes" *(docs silent on the offline value and failure reason)* | DefaultDeviceStatusProbeTests.ProbeAsync_returns_offline_with_message_when_backend_rejects_resolution | no | UNTRUE |
+| VD-status-02 | psu1 offline / no network | `visa status psu1` | shows online no and a failure reason, not "yes" *(docs silent on the offline value and failure reason)* | DefaultDeviceStatusProbeTests.ProbeAsync_returns_offline_with_message_when_backend_rejects_resolution | yes | UNTRUE |
 | VD-status-03 | current = psu1 | `visa status` | probes psu1 | — | no | |
 | VD-status-04 | no current device | `visa status` | reports "no current device" and exits with a usage code *(docs silent)* | — | no | |
 | VD-status-05 | any | `visa status nope` | "no device named 'nope'", device-error exit *(docs silent on the exact message)* | — | no | |
@@ -377,7 +377,7 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-sact-05 | `--for` names no registered device | `activate demo --for ghost` | refused: no device named `ghost`, binding not written *(docs silent)* | — | yes | UNTRUE |
 | MK-sact-06 | `--for "bad!"` | `activate` | invalid device name, usage exit | — | no | |
 | MK-sact-07 | psu1 already bound to `other` | `activate demo --for psu1` | binding replaced by demo *(docs silent on replacement behavior)* | — | no | |
-| MK-sact-08 | gateway serving psu1 | `activate demo --for psu1` | next request on open connection answers from demo | SessionScenarioBindingRefresherTests.ChangedBinding_ReActivatesToNewScenario | no | |
+| MK-sact-08 | gateway serving psu1 | `activate demo --for psu1` | next request on open connection answers from demo | SessionScenarioBindingRefresherTests.ChangedBinding_ReActivatesToNewScenario (the binding only, not an open connection) | yes | UNTRUE |
 | MK-sact-09 | session file damaged JSON | `activate demo --for psu1` | `scenario / session storage failed`, non-zero, session file not overwritten *(docs silent on the message and the file being kept)* | — | no | DATA |
 | MK-sact-10 | older session with legacy `active_scenario` | `activate demo` | legacy promoted, new binding added | — | no | |
 | MK-sact-11 | `demo` file damaged | `activate demo --for psu1` | refused because the scenario cannot load *(docs silent)* | — | yes | UNTRUE |
@@ -389,7 +389,7 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-sdeact-02 | dmm0 bound | `deactivate --for dmm0` | only dmm0 cleared | — | no | |
 | MK-sdeact-03 | nothing bound | `deactivate --for psu1` (repeat) | success no-op *(docs silent)* | — | no | |
 | MK-sdeact-04 | no current device | `deactivate` | no device selected, usage exit *(docs silent on the no-device-selected message)* | — | no | |
-| MK-sdeact-05 | gateway serving psu1 | `deactivate --for psu1` | gateway stops using mock on next request | SessionScenarioBindingRefresherTests.NoBindingInSession_DeactivatesExistingBinding | no | |
+| MK-sdeact-05 | gateway serving psu1 | `deactivate --for psu1` | gateway stops using mock on next request | SessionScenarioBindingRefresherTests.NoBindingInSession_DeactivatesExistingBinding (the binding only, not an open connection) | yes | UNTRUE |
 | MK-sdeact-06 | session damaged | `deactivate` | storage failure, non-zero *(docs silent on the storage-failure message)* | — | no | |
 
 ### mock scenario list-active
@@ -634,7 +634,7 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 ### server log
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| SV-log-01 | gw has a log file | `server log gw` | last 50 lines, exit 0 | — | yes | UNTRUE |
+| SV-log-01 | gw has run | `server log gw` | last 50 lines, exit 0 | — | yes | UNTRUE |
 | SV-log-02 | gw running | `server log gw -f`, then Ctrl+C | follows new lines; Ctrl+C exits cleanly *(docs silent on clean exit on Ctrl+C)* | — | yes | |
 | SV-log-03 | gw never started, log dir exists | `server log gw` | error "no log file for server gw" *(docs silent on the missing-log error message)* | — | no | |
 | SV-log-04 | first run: log directory does not exist | `server log gw` | same clear "no log" error *(docs silent on the missing-directory behavior and error message)* | — | no | |
@@ -727,7 +727,7 @@ Skipped: there are no flags; the output has one form.
 | AP-http-02 | tokens exist | wrong token | 401 invalid | ApiTokenAuthenticationTests.Invalid_token_returns_401 | no | |
 | AP-http-03 | the token has expired | a request is made | 401 `API token has expired.` | ScopeExpiryTests.Expired_token_is_rejected_with_401_and_expired_token_audit | no | |
 | AP-http-04 | scoped token without write:scpi | SCPI query (HTTP, any path spelling, WebSocket) | 403 insufficient_scope | ScopeExpiryTests.Scoped_token_lacking_write_scope_is_403_on_query; ScopeExpiryTests.Scoped_token_lacking_write_scope_is_403_whatever_the_path_spelling; ScopeExpiryTests.Scoped_token_lacking_write_scope_is_403_on_the_visa_websocket | no | |
-| AP-http-05 | legacy unrestricted token | any route | allowed | ScopeExpiryTests.Legacy_unrestricted_token_passes_every_scope_gate | no | |
+| AP-http-05 | legacy unrestricted token | any HTTP route | allowed | ScopeExpiryTests.Legacy_unrestricted_token_passes_every_scope_gate | no | |
 | AP-http-06 | any | GET /healthz without token | 200 | ApiTokenAuthenticationTests.Healthz_is_accessible_without_token_even_when_anonymous_disabled | no | |
 | AP-http-07 | tokens exist | WebSocket with `ivi-cli-pat.<token>` sub-protocol | accepted | — | yes | |
 | AP-http-08 | damaged token file | request | 401 `token_store_unavailable` | — | no | |
