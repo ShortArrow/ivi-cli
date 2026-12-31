@@ -182,7 +182,7 @@ scoped to logging) does not apply. This matches the value `--add`
 writes to config.
 
 In human output, the `*IDN?` identity a device sends and the detail
-text shown beside it are escaped and clipped by `DisplayText.Clip`
+text are escaped and clipped by `DisplayText.Clip`
 before they are shown — a scan reaches devices the user did not
 choose, and a reply from one must not be able to act on the terminal.
 Control and format characters, line and paragraph separators, and lone
