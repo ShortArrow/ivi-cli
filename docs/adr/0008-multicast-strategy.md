@@ -181,6 +181,15 @@ output, not a log line, so the `ToLogString()` masking rule (ADR 0017,
 scoped to logging) does not apply. This matches the value `--add`
 writes to config.
 
+In human output, the `*IDN?` identity a device sends and the detail
+text shown beside it are escaped and clipped by `DisplayText.Clip`
+before they are shown — a scan reaches devices the user did not
+choose, and a reply from one must not be able to act on the terminal.
+Control and format characters, line and paragraph separators, and lone
+surrogates are escaped, and text longer than 200 UTF-16 code units is
+clipped with its original length appended. `--json` does not clip the
+identity or detail text; it relies on JSON string escaping.
+
 ### 6. Cancellation + timeout semantics
 
 - The discovery window per scanner is fixed at 3 s by default; future
