@@ -1,7 +1,10 @@
 using IviCli.Cli.Paths;
+using IviCli.Domain.Text;
 using Serilog;
 using Serilog.Events;
+using Serilog.Formatting;
 using Serilog.Formatting.Compact;
+using Serilog.Formatting.Display;
 
 namespace IviCli.Cli.Logging;
 
@@ -31,7 +34,7 @@ public static class SerilogConfiguration
             Directory.CreateDirectory(directory);
         }
 
-        var config = new LoggerConfiguration()
+        var config = KeepClippedText(new LoggerConfiguration())
             .MinimumLevel.Is(options.MinimumLevel)
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .MinimumLevel.Override("System.Net", LogEventLevel.Warning)
@@ -47,26 +50,37 @@ public static class SerilogConfiguration
                 shared: false
             );
 
-        if (options.ConsoleJsonFormat)
-        {
-            config = config.WriteTo.Console(
-                new CompactJsonFormatter(),
-                restrictedToMinimumLevel: options.ConsoleMinimumLevel,
-                standardErrorFromLevel: LogEventLevel.Verbose
-            );
-        }
-        else
-        {
-            config = config.WriteTo.Console(
-                outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}",
-                restrictedToMinimumLevel: options.ConsoleMinimumLevel,
-                formatProvider: System.Globalization.CultureInfo.InvariantCulture,
-                standardErrorFromLevel: LogEventLevel.Verbose
-            );
-        }
+        config = config.WriteTo.Console(
+            ConsoleFormatter(options.ConsoleJsonFormat),
+            restrictedToMinimumLevel: options.ConsoleMinimumLevel,
+            standardErrorFromLevel: LogEventLevel.Verbose
+        );
 
         return config.CreateLogger();
     }
+
+    /// <summary>
+    /// Keeps a <see cref="ClippedText"/> value as itself in a log event, so the
+    /// console formatter can tell it was clipped already and does not clip it
+    /// again.
+    /// </summary>
+    public static LoggerConfiguration KeepClippedText(LoggerConfiguration config) =>
+        config.Destructure.AsScalar<ClippedText>();
+
+    /// <summary>
+    /// The formatter of the stderr console sink: escaped and clipped text, and
+    /// no exception (ADR 0011 §12).
+    /// </summary>
+    /// <param name="json">Whether the console writes compact JSON.</param>
+    public static ITextFormatter ConsoleFormatter(bool json) =>
+        new ConsoleSafeFormatter(
+            json
+                ? new CompactJsonFormatter()
+                : new MessageTemplateTextFormatter(
+                    "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}",
+                    System.Globalization.CultureInfo.InvariantCulture
+                )
+        );
 
     /// <summary>
     /// Maps the project's <see cref="Domain.LogSeverity"/> to Serilog /
