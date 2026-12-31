@@ -54,6 +54,8 @@ Clean Architecture + DDD + handler-level CQRS (see [ADR 0003](adr/0003-architect
 
 xUnit v3 + Shouldly + Testably.Abstractions. Tests mirror `src/` 1:1 (`IviCli.<Layer>.Tests`). TDD (Red → Green → Refactor) is expected for behavioural changes.
 
+[user-behaviour.md](user-behaviour.md) lists what a user does and what should happen, and its "Pinned by" column names the tests for each row. A test that acts out a row through the real `ivicli` carries `[Trait("UserAction", "<row ID>")]`, and that row must name it; rows may also name ordinary tests, which carry no trait. Write a test's full name as `Class.Method`, or name a whole test class by its class name alone; if a test is renamed, update the rows that name it in the same pull request. `.github/scripts/user-behaviour-trace.sh`, run by `pr.yml`, fails on a name that does not exist, on a tagged test its row does not name, or on a table or row it cannot read. The check does not tell whether the test asserts what the row says; review owns that.
+
 Integration tests carry `[Trait("Category", "Integration")]`; they are skipped by default in the PR build, and run on `nightly.yml`.
 
 ## Quality assurance & support scope

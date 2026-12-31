@@ -3,7 +3,7 @@
 Every action a user of `ivicli` can take, against the states that change its outcome, written as Given / When / Then as the user expects it.
 
 - **Then** comes from [cli-reference.md](cli-reference.md), [PRD.md](PRD.md) and the ADRs. Where they are silent the row says *(docs silent)* and gives the outcome a user would reasonably expect.
-- **Pinned by** names the test that asserts the Then today, or `—`.
+- **Pinned by** names the test (in full, `Class.Method`) or test class that asserts the Then today, or `—`; CI checks that the name exists.
 - **Differs** is `yes` where today's behaviour is not the Then, `no` where it is, `unknown` where nobody has checked. A `yes` was found by reading the code and has not been reproduced by running it; each one is a defect until a test pins it or the Then is corrected.
 - **Risk** marks `DATA` where the user can lose data and `UNTRUE` where the user is told something untrue.
 
@@ -74,7 +74,7 @@ Skipped: repeating, ordering and Ctrl+C cannot change the root's outcome.
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
 | VD-list-01 | first run, no config | `visa list` | says nothing is configured, exit 0 | ListDevicesQueryHandlerTests.Handle_WithEmptyConfig_ReturnsEmptyListing; DeviceListingFormatterTests.FormatHuman_says_so_when_nothing_is_configured | no | |
-| VD-list-02 | devices exist | `visa list` | one line per device in insertion order, default marked `*`, serial line and terminators shown | DeviceListingFormatterTests.FormatHuman_marks_the_default_and_writes_one_line_per_device; …FormatHuman_adds_the_serial_line_and_the_terminators_that_are_set | no | |
+| VD-list-02 | devices exist | `visa list` | one line per device in insertion order, default marked `*`, serial line and terminators shown | DeviceListingFormatterTests.FormatHuman_marks_the_default_and_writes_one_line_per_device; DeviceListingFormatterTests.FormatHuman_adds_the_serial_line_and_the_terminators_that_are_set | no | |
 | VD-list-03 | devices exist | `visa list --json` | valid JSON array + default | DeviceListingFormatterTests.FormatJson_writes_each_device_and_the_default | no | |
 | VD-list-04 | empty | `visa list --json` | `[]` and null default | DeviceListingFormatterTests.FormatJson_writes_an_empty_array_and_a_null_default_when_nothing_is_configured | no | |
 | VD-list-05 | damaged config | `visa list` | error, non-zero; not "no devices" | ListDevicesQueryHandlerTests.Handle_WhenStoreLoadFails_ReturnsListDevicesStorageFailure | no | UNTRUE |
@@ -153,7 +153,7 @@ Skipped: repeating `visa list` cannot change outcome.
 | VD-status-03 | current = psu1 | `visa status` | probes psu1 | — | unknown | |
 | VD-status-04 | no current device | `visa status` | "no current device", usage exit | — | unknown | |
 | VD-status-05 | any | `visa status nope` | "no device named 'nope'" | — | unknown | |
-| VD-status-06 | any | `visa status --json` | valid JSON with online/idn/failure | DeviceStatusFormatterTests.FormatJson_writes_an_online_device_with_its_idn_and_no_failure; …FormatJson_writes_an_offline_device_with_its_failure_and_no_idn | no | |
+| VD-status-06 | any | `visa status --json` | valid JSON with online/idn/failure | DeviceStatusFormatterTests.FormatJson_writes_an_online_device_with_its_idn_and_no_failure; DeviceStatusFormatterTests.FormatJson_writes_an_offline_device_with_its_failure_and_no_idn | no | |
 | VD-status-07 | slow device | Ctrl+C during probe | stops, non-zero exit (docs silent) | — | unknown | |
 | VD-status-08 | damaged config | `visa status psu1` | configuration error | — | unknown | |
 
@@ -724,7 +724,7 @@ Skipped: no flags; output format has one form.
 | AP-http-01 | tokens exist | no Authorization header | 401 missing token | ApiTokenAuthenticationTests.Missing_token_with_tokens_configured_returns_401 | no | |
 | AP-http-02 | tokens exist | wrong token | 401 invalid | ApiTokenAuthenticationTests.Invalid_token_returns_401 | no | |
 | AP-http-03 | expired token | request | 401 "API token has expired." | ScopeExpiryTests.Expired_token_is_rejected_with_401_and_expired_token_audit | no | |
-| AP-http-04 | scoped token without write:scpi | SCPI query (HTTP, any path spelling, WebSocket) | 403 insufficient_scope | ScopeExpiryTests.Scoped_token_lacking_write_scope_is_403_on_query / _whatever_the_path_spelling / _on_the_visa_websocket | no | |
+| AP-http-04 | scoped token without write:scpi | SCPI query (HTTP, any path spelling, WebSocket) | 403 insufficient_scope | ScopeExpiryTests.Scoped_token_lacking_write_scope_is_403_on_query; ScopeExpiryTests.Scoped_token_lacking_write_scope_is_403_whatever_the_path_spelling; ScopeExpiryTests.Scoped_token_lacking_write_scope_is_403_on_the_visa_websocket | no | |
 | AP-http-05 | legacy unrestricted token | any route | allowed | ScopeExpiryTests.Legacy_unrestricted_token_passes_every_scope_gate | no | |
 | AP-http-06 | any | GET /healthz without token | 200 | ApiTokenAuthenticationTests.Healthz_is_accessible_without_token_even_when_anonymous_disabled | no | |
 | AP-http-07 | tokens exist | WebSocket with `ivi-cli-pat.<token>` sub-protocol | accepted | — | unknown | |

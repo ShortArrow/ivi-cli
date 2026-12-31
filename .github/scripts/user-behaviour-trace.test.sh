@@ -71,6 +71,67 @@ doc '| VI-query-05 | x | see cli-reference.md | z | — (docs silent) | unknown 
 tests "${all_tests[@]}"
 expect "file names in other cells are not tests" pass
 
+printf '| ID | Tests |\n|---|---|\n| VI-query-01 | Unrelated.Some_test |\n' >"$dir/doc.md"
+tests $'Unrelated.Some_test\t'
+expect "a document whose table lost its Pinned by column" "no table"
+
+doc ''
+tests "${all_tests[@]}" $'VisaQueryUserActions.Two_rows\tVI-query-01,VI-query-02'
+expect "a test tagged with two IDs is checked against the second" "VI-query-02, but row"
+
+row='| VI-query-06 | x | `y` | z |'
+tests "${all_tests[@]}"
+doc "$row QueryHandlerTests.Implicit_device_answers; …Implicit_gone | no | |"
+expect "a shortened test name" "Implicit_gone, which is not a full"
+
+doc "$row QueryHandlerTests.mTLS_gone | no | |"
+expect "a missing test whose method starts in lower case" "QueryHandlerTests.mTLS_gone"
+
+doc "$row GoneTests (class) | no | |"
+expect "a test class that does not exist" "GoneTests, which is not a test class"
+
+doc "$row QueryHandlerTests (class) | no | |"
+expect "a test class that exists" pass
+
+doc '| VI-query-07 | psu1 \| psu2 | `y` | z | Gone.Named_test | no | |'
+expect "an escaped pipe before the cell" "Gone.Named_test"
+
+doc '| VI-query-07 | psu1 | psu2 | `y` | z | Gone.Named_test | no | |'
+expect "a row with a cell too many" "another number of cells"
+
+doc '
+| ID | Given | Tests |
+|---|---|---|
+| VI-read-01 | x | Gone.Named_test |'
+expect "one table of two without its Pinned by column" "lacks the column"
+
+doc '
+| ID | Pinned by |
+|--|:-:|
+| VI-read-01 | Gone.Named_test |'
+expect "a table with a short separator" "Gone.Named_test"
+
+doc "$row QueryHandlerTests.Gone | no | |"
+expect "a missing test whose method has no underscore" "QueryHandlerTests.Gone, which is not a test"
+
+doc "$row GoneUserActions (class) | no | |"
+expect "a missing class of user actions" "GoneUserActions, which is not a test class"
+
+doc " $row Gone.Named_test | no | |"
+expect "an indented row" "Gone.Named_test"
+
+doc 'VI-query-06 | x | `y` | z | Gone.Named_test | no |'
+expect "a row that does not start with a pipe" "does not start with a pipe"
+
+doc '
+ID | Pinned by
+---|---
+VI-read-01 | Gone.Named_test'
+expect "a table that does not start with a pipe" "does not start with a pipe"
+
+doc '| VI-query-01 | x | `y` | z | — | no | |'
+expect "two rows with one ID" "VI-query-01 is the ID of two rows"
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures case(s) failed"
   exit 1

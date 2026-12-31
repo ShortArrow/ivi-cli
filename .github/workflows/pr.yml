@@ -141,10 +141,10 @@ jobs:
           changed=$(git diff --name-only "$base" "$head")
           # Docs-only = every changed path is a *.md file or lives under docs/.
           # Anything else (code, csproj, Dockerfile, workflows, …) needs the build,
-          # and so does the conformance document, which is checked against the
-          # tests (ADR 0054).
+          # and so do the conformance document (ADR 0054) and the user behaviour
+          # table, which are checked against the tests.
           if echo "$changed" | grep -qvE '(\.md$|^docs/)' \
-            || echo "$changed" | grep -qE '^docs/conformance(\.jp)?\.md$'; then
+            || echo "$changed" | grep -qE '^docs/(conformance(\.jp)?|user-behaviour)\.md$'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
@@ -234,10 +234,21 @@ jobs:
           for project in tests/*.Tests; do
             name="$(basename "$project")"
             dotnet "$(ls "$project"/bin/Release/*/"$name".dll)" --list-tests json
-          done \
-            | jq -r '.tests[] | .displayName as $test | .traits[]? | select(.key == "Spec") | "\(.value)\t\($test)"' \
-            >"$RUNNER_TEMP/spec-tags.tsv"
+          done >"$RUNNER_TEMP/tests.json"
+          jq -r '.tests[] | .displayName as $test | .traits[]? | select(.key == "Spec") | "\(.value)\t\($test)"' \
+            "$RUNNER_TEMP/tests.json" >"$RUNNER_TEMP/spec-tags.tsv"
           bash .github/scripts/spec-trace.sh "$RUNNER_TEMP/spec-tags.tsv" docs/conformance.md docs/conformance.jp.md
+
+      - name: User behaviour table against the tests it names
+        run: |
+          set -euo pipefail
+          bash .github/scripts/user-behaviour-trace.test.sh
+          jq -r '.tests[]
+              | ((.type.typeName | split(".") | last) + "." + .type.methodName) as $test
+              | [.traits[]? | select(.key == "UserAction") | .value] | join(",")
+              | "\($test)\t\(.)"' \
+            "$RUNNER_TEMP/tests.json" | sort -u >"$RUNNER_TEMP/user-actions.tsv"
+          bash .github/scripts/user-behaviour-trace.sh "$RUNNER_TEMP/user-actions.tsv" docs/user-behaviour.md
 
       - name: Test (unit + architecture)
         run: |

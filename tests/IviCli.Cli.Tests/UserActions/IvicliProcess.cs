@@ -41,33 +41,29 @@ public sealed class IvicliProcess : IDisposable
 
     /// <summary>
     /// Starts <c>ivicli</c> with <paramref name="args"/> in the background and
-    /// returns once it has printed a stdout line starting with
-    /// <paramref name="readyPrefix"/>; the process is killed on dispose.
+    /// returns once it has logged a stderr line containing
+    /// <paramref name="ready"/>; the process is killed on dispose.
     /// </summary>
-    public async Task StartAsync(string readyPrefix, params string[] args)
+    /// <exception cref="InvalidOperationException">It exited before that line.</exception>
+    public async Task StartAsync(string ready, params string[] args)
     {
         var process = Start(args);
         _background.Add(process);
+        _ = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
         var seen = new StringBuilder();
         using var deadline = new CancellationTokenSource(Deadline);
-        while (true)
+        while (await process.StandardError.ReadLineAsync(deadline.Token) is { } line)
         {
-            var line = await process.StandardOutput.ReadLineAsync(deadline.Token);
-            if (line is null)
+            if (line.Contains(ready, StringComparison.Ordinal))
             {
-                var stderr = await process.StandardError.ReadToEndAsync(deadline.Token);
-                throw new InvalidOperationException(
-                    $"ivicli {string.Join(' ', args)} exited before it was ready.\n{seen}{stderr}"
-                );
-            }
-            seen.AppendLine(line);
-            if (line.StartsWith(readyPrefix, StringComparison.Ordinal))
-            {
-                _ = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
                 _ = process.StandardError.ReadToEndAsync(CancellationToken.None);
                 return;
             }
+            seen.AppendLine(line);
         }
+        throw new InvalidOperationException(
+            $"ivicli {string.Join(' ', args)} exited before it was ready.\n{seen}"
+        );
     }
 
     private Process Start(string[] args)
