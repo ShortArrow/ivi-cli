@@ -4,7 +4,7 @@ For every `ivicli` command and the states that change its result, the table reco
 
 - **Then** comes from [PRD.md](PRD.md), the [README](../README.md), [cli-reference.md](cli-reference.md), the [glossary](domain-glossary.md) and the ADRs. *(docs silent)* means that none of these documents states the Then; *(docs silent on ...)* names the part that none states. There the row gives what a user would reasonably expect.
 - **Pinned by** names a test that asserts the Then or part of it, or `—` if none does; a note in parentheses, where present, says that the test asserts less or the opposite.
-- **Differs** is `yes` when today's behaviour differs from the Then, `no` when it matches, and `unknown` when it was not checked. Every `yes` was seen by running `ivicli`, except VD-scan-07, VD-scan-08 and VD-scan-15, which were found by reading the code. A `no` without a test in **Pinned by** may rest on reading the code only. The rows left `unknown` need a scan of a real network, a change to the machine's IVI Configuration Store, or an interrupt within a write that ends in milliseconds. A `yes` remains a defect until the behaviour or the Then is corrected.
+- **Differs** is `yes` when today's behaviour differs from the Then, `no` when it matches, and `unknown` when it was not checked. Every `yes` was seen by running `ivicli`. A `yes` remains a defect until the behaviour or the Then is corrected.
 - **Risk** marks `DATA` where the user can lose data and `UNTRUE` where the user is told something untrue.
 
 > This file is a living document: changing a command's behaviour updates its rows in the same pull request.
@@ -26,7 +26,7 @@ Skipped: repeating, ordering, and Ctrl+C cannot change the root's outcome.
 ### visa
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| VD-visa-01 | any state | `ivicli visa` (no subcommand) | lists visa subcommands; non-zero or zero exit consistent with root *(docs silent on the listed subcommands and exit status)* | — | no | |
+| VD-visa-01 | any state | `ivicli visa` (no subcommand) | lists visa subcommands; non-zero or zero exit consistent with root *(docs silent on the listed subcommands and exit status)* | — | yes | |
 
 ### visa add
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -115,16 +115,16 @@ Skipped: repeating `visa list` cannot change the outcome.
 | VD-scan-02 | nothing found / no network | `visa scan` | says nothing found, exit 0 | VisaScanCommandTests.RenderHuman_reports_an_empty_scan | no | |
 | VD-scan-03 | every discovery backend fails | `visa scan` | "scan failed", transport exit *(docs silent on the all-backends-failed message and exit code)* | ScanDevicesQueryHandlerTests.Handle_WhenAllScannersFail_PropagatesFailure | no | |
 | VD-scan-04 | any | `visa scan --json` | valid JSON on stdout | VisaScanCommandTests.RenderJson_escapes_the_resource_the_idn_and_the_detail | no | |
-| VD-scan-05 | found resources | `visa scan --add` | each registered under derived alias; taken aliases skipped; summary *(docs silent on the summary)* | VisaScanCommandTests.DeriveAlias_always_yields_a_registrable_device_name (alias only) | unknown | |
-| VD-scan-06 | found resources | `visa scan --add` twice | second run skips all ("Existing names are skipped") | — | unknown | |
+| VD-scan-05 | found resources | `visa scan --add` | each registered under derived alias; taken aliases skipped; summary *(docs silent on the summary)* | VisaScanCommandTests.DeriveAlias_always_yields_a_registrable_device_name (alias only) | no | |
+| VD-scan-06 | found resources | `visa scan --add` twice | second run skips all ("Existing names are skipped") | — | no | |
 | VD-scan-07 | found resources, some adds fail (e.g. config not writable) | `visa scan --add` | non-zero exit, failures reported *(docs silent on failure reporting and exit code)* | — | yes | UNTRUE |
 | VD-scan-08 | found resources | `visa scan --json --add` | stdout stays parseable JSON | — | yes | |
-| VD-scan-09 | any | `--port 5025 --port 1394` | TCP sweep on those ports | — | unknown | |
-| VD-scan-10 | any | `--subnet 192.168.3.0/24` / malformed `--subnet foo` | sweeps that CIDR / usage error *(docs silent on malformed CIDR validation)* | — | unknown | |
-| VD-scan-11 | any | `--host 10.0.0.5` | only that host probed | — | unknown | |
+| VD-scan-09 | any | `--port 5025 --port 1394` | TCP sweep on those ports | — | no | |
+| VD-scan-10 | any | `--subnet 192.168.3.0/24` / malformed `--subnet foo` | sweeps that CIDR / usage error *(docs silent on malformed CIDR validation)* | — | yes | |
+| VD-scan-11 | any | `--host 10.0.0.5` | only that host probed | — | no | |
 | VD-scan-12 | SOCKET instrument | `visa scan --verbose` | IDN shown per endpoint | ScanDevicesQueryHandlerTests.Handle_VerboseAttachesIdnFromSocketProbe | no | |
 | VD-scan-13 | serial ports present | `visa scan` | serial ports listed with `asrl add` hint | VisaScanCommandTests.RenderHuman_shows_a_serial_port_with_its_registration_line | no | |
-| VD-scan-14 | long sweep running | Ctrl+C | stops promptly, nothing half-registered *(docs silent on promptness and registration atomicity)* | — | unknown | DATA |
+| VD-scan-14 | long sweep running | Ctrl+C | stops promptly, nothing half-registered *(docs silent on promptness and registration atomicity)* | — | no | DATA |
 | VD-scan-15 | any | `--add-timeout-ms -1` | usage error | — | yes | |
 
 ### visa asrl / asrl list / asrl add / asrl remove
@@ -170,17 +170,17 @@ Skipped: repeating `visa list` cannot change the outcome.
 ### driver list
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| VD-driver-01 | IVI store with drivers | `driver list` | shows a NAME/MODULE PATH table *(docs silent on the table rendering)* | — | unknown | |
+| VD-driver-01 | IVI store with drivers | `driver list` | shows a NAME/MODULE PATH table *(docs silent on the table rendering)* | — | no | |
 | VD-driver-02 | empty store | `driver list` | prints "(no IVI drivers found in the store)" *(docs silent)* | — | no | |
-| VD-driver-03 | no IVI store (Linux/macOS) | `driver list` | reports no store at the path and exits 0 | — | unknown | |
-| VD-driver-04 | store damaged XML | `driver list` | error on malformed XML, config exit *(docs silent on the exit code)* | — | unknown | |
-| VD-driver-05 | any | `driver list --json` | JSON array (also when no store: `[]`) *(docs silent on the array shape and what `--json` prints with no store)* | — | unknown | |
+| VD-driver-03 | no IVI store (Linux/macOS) | `driver list` | reports no store at the path and exits 0 | — | no | |
+| VD-driver-04 | store damaged XML | `driver list` | error on malformed XML, config exit *(docs silent on the exit code)* | — | no | |
+| VD-driver-05 | any | `driver list --json` | JSON array (also when no store: `[]`) *(docs silent on the array shape and what `--json` prints with no store)* | — | yes | |
 
 ### logical list
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| VD-logical-01 | store with logical names | `logical list` / `--json` | shows a table or JSON array of logical-name data *(docs silent on table and JSON-array rendering)* | — | unknown | |
-| VD-logical-02 | no store / empty / damaged | `logical list` | no store: says so with the path, exit 0; empty store: says no logical names were found; malformed XML: error, config exit *(docs silent on the empty-store message and the malformed-XML exit code)* | — | unknown | |
+| VD-logical-01 | store with logical names | `logical list` / `--json` | shows a table or JSON array of logical-name data *(docs silent on table and JSON-array rendering)* | — | no | |
+| VD-logical-02 | no store / empty / damaged | `logical list` | no store: says so with the path, exit 0; empty store: says no logical names were found; malformed XML: error, config exit *(docs silent on the empty-store message and the malformed-XML exit code)* | — | no | |
 
 ### completion
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -225,7 +225,7 @@ Skipped: JSON vs table (there is no output option); config dir not writable.
 | VI-write-06 | unknown alias | `visa write nope "VOLT 5"` | "no device named 'nope'", nothing sent *(docs silent on the exact message and nothing sent)* | — | no | |
 | VI-write-07 | device unreachable / never answers | `visa write psu1 "VOLT 5"` | transport error, non-zero exit; never reports success | — | yes | UNTRUE |
 | VI-write-08 | damaged config | `visa write psu1 "VOLT 5"` | config error, config untouched *(docs silent on whether config remains untouched)* | — | no | DATA |
-| VI-write-09 | write in flight | Ctrl+C | stops, "cancelled", exit 130 | — | unknown | |
+| VI-write-09 | write in flight | Ctrl+C | stops, "cancelled", exit 130 | — | yes | |
 
 ### visa read
 Skipped: JSON vs table (there is no output option); config dir not writable.
@@ -428,7 +428,7 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-simp-04 | `--device` matches nothing | import | `no Write/Query events for device` *(docs silent on the message text)* | TrafficScenarioConverterTests.Convert_returns_NoScenes_when_filter_excludes_everything | no | |
 | MK-simp-05 | the capture path is missing or unreadable | import | `cannot read capture`, usage exit, and nothing is stored *(docs silent on the message and nothing being stored)* | ImportScenarioFromTrafficCommandHandlerTests.HandleAsync_reader_io_failure_collapses_to_ImportTrafficIoFailure | no | |
 | MK-simp-06 | `--name` is invalid | import | invalid scenario name *(docs silent on the message text)* | ImportScenarioFromTrafficCommandHandlerTests.HandleAsync_invalid_scenario_name_surfaces_specifically | no | |
-| MK-simp-07 | `demo` already exists | import without `--force` | the import is refused, the existing scenario is untouched, and the message says to use `--force` *(docs silent on the message text)* | — | no | DATA |
+| MK-simp-07 | `demo` already exists | import without `--force` | the import is refused, the existing scenario is untouched, and the message says to use `--force` *(docs silent on the message text)* | — | yes | DATA |
 | MK-simp-08 | `demo` already exists | import with `--force` | the existing scenario is replaced | — | no | |
 | MK-simp-09 | `demo` exists and is bound and served | import `--force` | the stored scenario is replaced; the binding is unchanged, so the serving gateway continues answering from the old content | — | no | |
 | MK-simp-10 | the capture contains malformed lines | import | malformed lines are reported or the import is refused *(docs silent)* | — | no | UNTRUE |
@@ -637,7 +637,7 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | SV-log-01 | gw has a log file | `server log gw` | last 50 lines, exit 0 | — | yes | UNTRUE |
 | SV-log-02 | gw running | `server log gw -f`, then Ctrl+C | follows new lines; Ctrl+C exits cleanly *(docs silent on clean exit on Ctrl+C)* | — | yes | |
 | SV-log-03 | gw never started, log dir exists | `server log gw` | error "no log file for server gw" *(docs silent on the missing-log error message)* | — | no | |
-| SV-log-04 | first run: log directory does not exist | `server log gw` | same clear "no log" error *(docs silent on the missing-directory behavior and error message)* | — | no | |
+| SV-log-04 | first run: log directory does not exist | `server log gw` | same clear "no log" error *(docs silent on the missing-directory behavior and error message)* | — | yes | |
 | SV-log-05 | servers `a` and `a-b` both have logs | `server log a` | shows a's log only *(docs silent on whether prefix-matching logs are excluded)* | — | yes | UNTRUE |
 | SV-log-06 | no server gw in config | `server log gw` | error "no such server" *(docs silent on the no-such-server error)* | — | yes | |
 | SV-log-07 | any | `--tail -1` / `--tail abc` | usage error, exit 2 *(docs silent on which `--tail` values are rejected)* | — | yes | |
