@@ -1,3 +1,6 @@
+using System.Buffers;
+using System.Globalization;
+using System.Text;
 using IviCli.Application.Backends;
 
 namespace IviCli.Cli.Commands;
@@ -19,46 +22,47 @@ public static class TransportFailureMessage
             : $"error: transport failure during {operation}.";
 
     /// <summary>
-    /// Writes each control character as <c>\xNN</c> and each format
-    /// character or line or paragraph separator as <c>\uNNNN</c>: the reason
-    /// can carry text the remote end sent, which must not move the cursor,
-    /// start a line of its own or reorder the text shown.
+    /// Writes each control character as <c>\xNN</c>, and each format
+    /// character, line or paragraph separator or lone surrogate as
+    /// <c>\uNNNN</c>, or <c>\UNNNNNNNN</c> above U+FFFF: the reason can carry
+    /// text the remote end sent, which must not move the cursor, start a line
+    /// of its own or reorder the text shown.
     /// </summary>
     private static string Escape(string text)
     {
-        if (!text.Any(NeedsEscape))
+        var builder = new StringBuilder(text.Length);
+        var rest = text.AsSpan();
+        while (!rest.IsEmpty)
         {
-            return text;
-        }
-        var builder = new System.Text.StringBuilder(text.Length + 8);
-        foreach (var c in text)
-        {
-            if (!NeedsEscape(c))
+            var status = Rune.DecodeFromUtf16(rest, out var rune, out var used);
+            if (status != OperationStatus.Done)
             {
-                builder.Append(c);
+                builder.Append(CultureInfo.InvariantCulture, $"\\u{(int)rest[0]:X4}");
             }
-            else if (char.IsControl(c))
+            else if (Rune.IsControl(rune))
             {
-                builder.Append(
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    $"\\x{(int)c:X2}"
-                );
+                builder.Append(CultureInfo.InvariantCulture, $"\\x{rune.Value:X2}");
+            }
+            else if (IsInvisibleLayout(rune) && rune.IsBmp)
+            {
+                builder.Append(CultureInfo.InvariantCulture, $"\\u{rune.Value:X4}");
+            }
+            else if (IsInvisibleLayout(rune))
+            {
+                builder.Append(CultureInfo.InvariantCulture, $"\\U{rune.Value:X8}");
             }
             else
             {
-                builder.Append(
-                    System.Globalization.CultureInfo.InvariantCulture,
-                    $"\\u{(int)c:X4}"
-                );
+                builder.Append(rest[..used]);
             }
+            rest = rest[used..];
         }
         return builder.ToString();
     }
 
-    private static bool NeedsEscape(char c) =>
-        char.IsControl(c)
-        || char.GetUnicodeCategory(c)
-            is System.Globalization.UnicodeCategory.Format
-                or System.Globalization.UnicodeCategory.LineSeparator
-                or System.Globalization.UnicodeCategory.ParagraphSeparator;
+    private static bool IsInvisibleLayout(Rune rune) =>
+        Rune.GetUnicodeCategory(rune)
+            is UnicodeCategory.Format
+                or UnicodeCategory.LineSeparator
+                or UnicodeCategory.ParagraphSeparator;
 }

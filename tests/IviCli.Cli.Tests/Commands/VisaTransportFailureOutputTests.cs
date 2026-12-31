@@ -24,7 +24,7 @@ namespace IviCli.Cli.Tests.Commands;
 public sealed class VisaTransportFailureOutputTests
 {
     private const string Reason =
-        "VXI-11 device_read failed: VXI-11 reply of 16777217 bytes exceeds the 16777216-byte limit";
+        "VXI-11 query failed: VXI-11 answer of 16777217 bytes exceeds the 16777216-byte limit";
 
     [Theory]
     [InlineData("query", new[] { "dut", "*IDN?" })]

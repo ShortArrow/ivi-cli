@@ -10,13 +10,13 @@ public sealed class TransportFailureMessageTests
     public void A_lost_connection_names_the_reason_with_its_numbers()
     {
         var inner = new TransportDisconnected(
-            "VXI-11 device_read failed: VXI-11 reply of 16777217 bytes exceeds the 16777216-byte limit"
+            "VXI-11 query failed: VXI-11 answer of 16777217 bytes exceeds the 16777216-byte limit"
         );
 
         TransportFailureMessage
             .For("query", inner)
             .ShouldBe(
-                "error: transport failure during query: VXI-11 device_read failed: VXI-11 reply of 16777217 bytes exceeds the 16777216-byte limit."
+                "error: transport failure during query: VXI-11 query failed: VXI-11 answer of 16777217 bytes exceeds the 16777216-byte limit."
             );
     }
 
@@ -42,6 +42,30 @@ public sealed class TransportFailureMessageTests
         TransportFailureMessage
             .For("read", new TransportDisconnected("a\u202Eb\u2028c\u2029d\u200Be"))
             .ShouldBe("error: transport failure during read: a\\u202Eb\\u2028c\\u2029d\\u200Be.");
+    }
+
+    [Fact]
+    public void A_format_character_outside_the_basic_plane_is_escaped_whole()
+    {
+        TransportFailureMessage
+            .For("read", new TransportDisconnected("a\U000E0001b"))
+            .ShouldBe("error: transport failure during read: a\\U000E0001b.");
+    }
+
+    [Fact]
+    public void A_lone_surrogate_in_a_reason_is_escaped()
+    {
+        TransportFailureMessage
+            .For("read", new TransportDisconnected("a\uD800b"))
+            .ShouldBe("error: transport failure during read: a\\uD800b.");
+    }
+
+    [Fact]
+    public void A_loss_without_a_reason_keeps_the_plain_line()
+    {
+        TransportFailureMessage
+            .For("query", new TransportDisconnected(""))
+            .ShouldBe("error: transport failure during query.");
     }
 
     [Fact]
