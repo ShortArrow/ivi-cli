@@ -1,9 +1,9 @@
 # User behaviour
 
-For every `ivicli` command and the states that change its result, the table records what a user should expect as Given / When / Then. No rows yet cover the options `--log-file`, `--fail-detail`, `--flow-control`, `--write-termination`, `-v`/`--verbose` and `-vv` as log levels, or `--bind` on `mock serve`. Command groups run without a subcommand are also not covered yet, except `visa` and `visa asrl`.
+For every `ivicli` command and the states that change its result, the table records what a user should expect as Given / When / Then. No rows yet cover the options `--log-file`, `--fail-detail`, `--flow-control`, `--write-termination`, `-v`/`--verbose` and `-vv` as log levels, `--bind` on `mock serve`, or `--capture` on `mock received`. Command groups run without a subcommand are also not covered yet, except `visa` and `visa asrl`.
 
 - **Then** comes from [PRD.md](PRD.md), the [README](../README.md), [cli-reference.md](cli-reference.md), the [glossary](domain-glossary.md) and the ADRs. *(docs silent)* means that none of these documents states the Then; *(docs silent on ...)* names the part that none states. There the row gives what a user would reasonably expect.
-- **Pinned by** names the test that asserts the Then, or `—` if none does; a note in parentheses shows where the test asserts less, or the opposite.
+- **Pinned by** names a test that asserts the Then or part of it, or `—` if none does; a note in parentheses, where present, says that the test asserts less or the opposite.
 - **Differs** is `yes` when today's behaviour differs from the Then, `no` when it matches, and `unknown` when nobody has checked; every `yes` was seen by running `ivicli`, except VD-scan-07 and VD-scan-08, which were found by reading the code; a `no` without a test in **Pinned by** may rest on reading the code only; a `yes` remains a defect until the behaviour or the Then is corrected.
 - **Risk** marks `DATA` where the user can lose data and `UNTRUE` where the user is told something untrue.
 
@@ -17,7 +17,7 @@ For every `ivicli` command and the states that change its result, the table reco
 | VD-root-01 | any state | `ivicli` with no command | help on stdout, exit 0 | RootCommandTests.No_arguments_print_help_to_stdout_and_exit_zero | no | |
 | VD-root-02 | any state | `ivicli --help` | usage, exit 0 *(docs silent on the `--help` output)* | RootCommandTests.Help_prints_usage_and_exits_zero | no | |
 | VD-root-03 | any state | `ivicli --version` | version printed, exit 0 | RootCommandTests.Version_exits_zero (exit code only; text not asserted) | no | |
-| VD-root-04 | any state | `ivicli frobnicate` | error naming the unknown command, exit 2 *(docs silent on the error naming the unknown command)* | RootCommandTests.An_unknown_subcommand_still_fails (non-zero exit only) | yes | |
+| VD-root-04 | any state | `ivicli frobnicate` | error naming the unknown command, exit 2 *(docs silent on the error naming the unknown command)* | RootCommandTests.An_unknown_subcommand_still_fails (non-zero exit and some text on stderr; neither the code nor the name) | yes | |
 | VD-root-05 | damaged config.toml | `ivicli`, `--help`, `--version` | still print help/version (config not needed) *(docs silent on behavior with damaged `config.toml` and `--version`)* | — | unknown | |
 | VD-root-06 | any state | `ivicli -q visa list` / `--log-format json` | console logs below Warning suppressed / JSON logs; command output unchanged | — | unknown | |
 
@@ -40,7 +40,7 @@ Skipped: repeating, ordering, and Ctrl+C cannot change the root's outcome.
 | VD-add-07 | any | invalid name (e.g. `bad name!`) | "invalid name" error, exit usage, nothing saved *(docs silent on the error message and nothing being saved)* | AddDeviceCommandHandlerTests.Handle_WithInvalidName_ReturnsAddDeviceInvalidName | no | |
 | VD-add-08 | any | malformed resource `foo` | "invalid VISA resource 'foo'", nothing saved *(docs silent on the exact error and nothing saved)* | AddDeviceCommandHandlerTests.Handle_WithInvalidResource_ReturnsAddDeviceInvalidResource | no | |
 | VD-add-09 | any | resource `MOCK::INSTR` | refused, points to `mock serve` | AddDeviceCommandHandlerTests.Handle_WithMockResource_ReturnsAddDeviceMockResourceAndSavesNothing | no | |
-| VD-add-10 | any | `--timeout-ms 0` / `-5` / `abc` | error on invalid timeout, nothing saved, exit 2 *(docs silent on refusing 0 and nothing being saved)* | AddDeviceCommandHandlerTests.Handle_WithInvalidTimeout_ReturnsAddDeviceInvalidTimeout | yes | |
+| VD-add-10 | any | `--timeout-ms -5` / `abc` | error on invalid timeout, nothing saved, exit 2 *(docs silent on nothing being saved)* | AddDeviceCommandHandlerTests.Handle_WithInvalidTimeout_ReturnsAddDeviceInvalidTimeout (-1 only; not the exit code) | yes | |
 | VD-add-11 | any | ASRL resource + `--baud 19200 --parity even …` | serial settings saved, unspecified ones at 9600 8-N-1 without flow control | AddDeviceSerialOptionsTests (class) | unknown | |
 | VD-add-12 | any | `--baud`/`--parity` etc. on a TCPIP resource | refused: serial settings only for ASRL | AddDeviceSerialOptionsTests (class) | unknown | |
 | VD-add-13 | any | `--parity weird` / `--data-bits 9` / `--stop-bits 3` | `invalid <field>` error, nothing saved *(docs silent on the error message and nothing being saved)* | AddDeviceSerialOptionsTests (class) | unknown | |
@@ -200,7 +200,7 @@ Skipped: JSON vs table (there is no output option); config dir not writable (que
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
 | VI-query-01 | device psu1 registered and answering | `visa query psu1 "*IDN?"` | response printed on stdout, exit 0 | QueryDeviceCommandHandlerTests.Handle_ExplicitDevice_ReturnsResponse (handler only) | no | |
-| VI-query-02 | current device set by `visa use` | `visa query "*IDN?"` | query goes to the current device, response printed, exit 0 | QueryDeviceCommandHandlerTests.Handle_ImplicitCurrentDevice_ReturnsResponse | no | |
+| VI-query-02 | current device set by `visa use` | `visa query "*IDN?"` | query goes to the current device, response printed, exit 0 | QueryDeviceCommandHandlerTests.Handle_ImplicitCurrentDevice_ReturnsResponse (handler only) | no | |
 | VI-query-03 | no current device (first run, no config) | `visa query "*IDN?"` | error telling the user to run `visa use` or pass an alias; usage exit *(docs silent on the no-target error instructions)* | QueryDeviceCommandHandlerTests.Handle_NoTarget_ReturnsNoTarget (error kind only, not message) | no | |
 | VI-query-04 | any | `visa query` (no args) | usage error naming the missing argument, exit 2 *(docs silent on the missing-argument message)* | — | yes | |
 | VI-query-05 | current device set; user supplies a non-query SCPI command | `visa query "VOLT 5"` (no `?`) | rejected as not a query; nothing sent *(docs silent on whether nothing is sent)* | QueryDeviceCommandHandlerTests.Handle_InvalidScpi_ReturnsInvalidScpi | no | |
@@ -398,7 +398,7 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-slact-01 | no bindings | `list-active` | `(no active scenarios)`, exit 0 *(docs silent on the `(no active scenarios)` output)* | — | no | |
 | MK-slact-02 | two bindings, one is current device | `list-active` | `dev -> scn`, current marked `*` *(docs silent on the output format and current marker)* | — | no | |
 | MK-slact-03 | two bindings | `list-active --json` | `{"bindings":[{device,scenario}...]}` *(docs silent on the JSON schema)* | — | no | |
-| MK-slact-04 | binding names a scenario since removed | `list-active` | binding shown and flagged as missing scenario *(docs silent on the missing-scenario flag)* | — | unknown | UNTRUE |
+| MK-slact-04 | binding names a scenario since removed | `list-active` | binding shown and flagged as missing scenario *(docs silent on the missing-scenario flag)* | — | no | |
 | MK-slact-05 | session damaged | `list-active` | storage failure, non-zero *(docs silent on the storage-failure message)* | — | no | |
 
 ### mock scenario record
@@ -500,7 +500,7 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-serve-01 | `demo` exists, fresh config | `serve demo --type socket` | registers device/binding/server/route, prints resource, runs foreground | ServeMockCommandHandlerTests.A_first_run_registers_a_bound_mock_device_a_server_and_its_route | no | |
 | MK-serve-02 | | each type without --port | default ports 5025/4880/1024/3240 | ServeMockCommandHandlerTests.Each_type_takes_its_default_port_and_endpoint | no | |
 | MK-serve-03 | | no `--type` | parse error, exit 2 | MockServeCommandTests.Serve_requires_a_type (the parse error only, not the exit code) | yes | |
-| MK-serve-04 | | `--type foo` / `--profile foo` | refused | ServeMockCommandHandlerTests.A_type_other_than_the_four_is_refused | no | |
+| MK-serve-04 | | `--type foo` / `--profile foo` | refused | ServeMockCommandHandlerTests.A_type_other_than_the_four_is_refused (the type only) | no | |
 | MK-serve-05 | scenario absent | serve | refused, nothing registered (ADR 0056 §1) *(docs silent on nothing registered)* | ServeMockCommandHandlerTests.A_scenario_that_does_not_exist_is_refused | no | |
 | MK-serve-06 | `--alias` names a real device | serve | refused by name, nothing changed (§3) | ServeMockCommandHandlerTests.A_device_with_a_transport_is_refused_by_name | no | DATA |
 | MK-serve-07 | same alias bound to other scenario | serve | refused | ServeMockCommandHandlerTests.A_mock_device_bound_to_another_scenario_is_refused | no | |
