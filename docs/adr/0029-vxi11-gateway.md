@@ -122,6 +122,22 @@ request/reply codec in `Vxi11Portmapper` with the broadcast scanner
 - **Pinned port.** A resource may pin the Core port with the VISA
   `inst0,<port>` form (ADR 0007 §4); the client then connects there
   directly and skips GETPORT.
+- **Reply size.** The VXI-11 client backend limits each RPC reply record
+  to 16 MiB plus 4 KiB for headers, refusing longer records before
+  allocating memory for them. The data of one query or read answer
+  across all its device_read replies is limited to 16 MiB. A reply
+  record split into several fragments is refused. These limits are
+  ivi-cli's own choice and equal the record limit and one-call data size
+  of ivi-cli's VXI-11 gateway. A refused reply during open, query, read,
+  write, or trigger—whether over the record limit, over the answer
+  limit, or split into fragments—fails the operation with a transport
+  error and causes the backend to drop that session. During close, a
+  refused reply stops teardown: nothing more is sent on that link and
+  the connection is released. A device error reply (an error code from
+  the instrument) other than error 15 does not drop the session for a
+  query, read, write or trigger; the next call uses it; after error 15,
+  the link is torn down and created again before the next operation (ADR
+  0053 §3).
 
 ### 3. Wire-format guarantees
 

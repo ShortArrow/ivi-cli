@@ -118,6 +118,8 @@ ReplayBackend
 
 are all usable transparently.
 
+The VXI-11 client backend requests 4096 bytes per device_read and makes at most 64 reads per answer. An instrument that sends no more than it is asked for gives at most 256 KiB per answer; the 16 MiB answer limit applies only when an instrument sends more than requested. Each RPC reply record may be at most 16 MiB plus 4 KiB for headers, and a reply record split into several fragments is refused. If a reply is refused during open, query, read, write, or trigger because it exceeds the record limit, exceeds the answer limit, or is split into fragments, the operation fails with a transport error and the backend drops that session. During close, a refused reply stops teardown: nothing more is sent on that link, and the connection is released. A device error reply other than error 15, meaning an error code from the instrument, does not drop the session for a query, read, write or trigger; the next call uses it; after error 15, the link is torn down and created again before the next operation (ADR 0053 §3).
+
 ---
 
 # 6. Command Structure

@@ -66,6 +66,7 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **Fixed oversized and fragmented RPC reply handling in the VXI-11 client backend.** Each RPC reply record is limited to 16 MiB plus 4 KiB, and each query or read answer is limited to 16 MiB across its device_read replies. Records split into several fragments are refused. Exceeding either limit or splitting a record into fragments fails an open, query, read, write, or trigger with a transport error and drops that session; during close, a refused reply stops the teardown, and the connection is still released.
 - **The HiSLIP gateway escapes an unknown sub-address before showing it.**
   When no route matched the sub-address a client sent in `Initialize`,
   the gateway put it into its log and into the `FatalError` text as sent,
