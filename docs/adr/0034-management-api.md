@@ -78,12 +78,15 @@ server. The WebSocket error event of ADR 0035 carries the same messages.
 
 CLI verbs (`src/IviCli.Cli/Commands/ApiCommand.cs`):
 
-- `ivicli api start [--port 8080] [--bind 127.0.0.1]` — foreground
-  listener. Writes a PID file via the existing `IServerProcessRegistry`
-  under the reserved `ServerName` **`ivi-management-api`** so a
-  sibling `api stop` can locate the running process. Cleans up the
-  PID on exit. Cancellation token (Ctrl+C) propagates through the
-  `IHost.RunAsync(ct)` cast.
+- `ivicli api start [--port 8080] [--bind 127.0.0.1]` runs a foreground
+  listener. It writes a PID file through the existing
+  `IServerProcessRegistry` under the reserved `ServerName`
+  **`ivi-management-api`** once the listener is serving. A sibling
+  `api stop` uses it to locate the running process. On exit, it removes
+  the record only if it is still its own. Two listeners on different
+  ports still share one record, so `api stop` stops the one that started
+  last.
+  The cancellation token (Ctrl+C) stops the host.
 - `ivicli api stop` reads the reserved PID and looks for the process that
   wrote the record. A process that started more than a minute after the
   record was written is another program. The command leaves it alone,

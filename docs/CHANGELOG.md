@@ -17,6 +17,13 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   stale record, and says the server was not running. `server status`,
   `mock serve`, and `mock unserve` use the same check.
 
+- **A second `api start` no longer breaks `api stop` for the first.** When
+  its port was taken, it had already replaced the record of the running
+  listener. It then deleted that record on exit, so `api stop` said
+  "not running". It now writes the record once it is listening and
+  removes only its own record on exit. Two listeners on different ports
+  still share one record, so `api stop` stops the one that started last.
+
 ## [0.6.0] — 2027-01-01
 
 This release closes three weaknesses in the Management API's tokens; read

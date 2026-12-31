@@ -207,14 +207,6 @@ public static class ApiCommand
                     }
                 }
 
-                var pid = Environment.ProcessId;
-                _ = await registry.WriteAsync(
-                    ServerName.ManagementApi,
-                    pid,
-                    DateTimeOffset.UtcNow,
-                    ct
-                );
-
                 var scheme = tlsCfg.Enabled ? "https" : "http";
                 logger.LogInformation(
                     "Management API listening on {Scheme}://{Bind}:{Port}",
@@ -238,7 +230,15 @@ public static class ApiCommand
                         // picked up on the next handshake, no restart.
                         _ = Task.Run(() => rotation.RunAsync(ct), ct);
                     }
-                    await ((IHost)app).RunAsync(ct);
+                    await app.StartAsync(ct);
+                    // Only now does the port belong to this process.
+                    _ = await registry.WriteAsync(
+                        ServerName.ManagementApi,
+                        Environment.ProcessId,
+                        DateTimeOffset.UtcNow,
+                        ct
+                    );
+                    await app.WaitForShutdownAsync(ct);
                     return ExitCodeMapper.Success;
                 }
                 catch (OperationCanceledException)
@@ -247,14 +247,27 @@ public static class ApiCommand
                 }
                 finally
                 {
-                    _ = await registry.DeleteAsync(
-                        ServerName.ManagementApi,
-                        CancellationToken.None
-                    );
+                    await DeleteOwnRecordAsync(registry);
                 }
             }
         );
         return cmd;
+    }
+
+    /// <summary>
+    /// Removes the record of the running listener, unless another listener
+    /// has written its own since.
+    /// </summary>
+    private static async Task DeleteOwnRecordAsync(IServerProcessRegistry registry)
+    {
+        if (
+            await registry.ReadAsync(ServerName.ManagementApi, CancellationToken.None)
+                is Result<ServerProcessEntry?, ServerProcessRegistryError>.Ok { Value: { } entry }
+            && entry.ProcessId == Environment.ProcessId
+        )
+        {
+            _ = await registry.DeleteAsync(ServerName.ManagementApi, CancellationToken.None);
+        }
     }
 
     private static Result<TlsConfig, TlsConfigError> BuildEffectiveTlsConfig(
