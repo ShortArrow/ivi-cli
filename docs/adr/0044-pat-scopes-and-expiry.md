@@ -123,8 +123,10 @@ behaves as "unrestricted, never expires" per §1.
 - Date-times accept an optional offset. Without one, they use UTC.
 - Malformed input gives a `UsageError` with exit code 2 and a clean message.
 
-An empty or blank `--scope` or `--expires` value gives a `UsageError` with
-exit code 2.
+An empty or blank `--scope` or `--expires` value creates no token. A word
+after `--scope` that is not in the scope catalog (section 2) gives a
+`UsageError`, because `--scope` takes every word that follows it. Otherwise,
+a misspelt option would become a scope name and be lost.
 
 `token list` (table + JSON) gains `SCOPES` and `EXPIRES` columns.
 `(unrestricted)` and `(never)` render for legacy tokens.

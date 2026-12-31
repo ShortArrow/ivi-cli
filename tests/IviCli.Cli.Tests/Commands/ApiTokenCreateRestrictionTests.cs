@@ -31,6 +31,27 @@ public sealed class ApiTokenCreateRestrictionTests
         store.Current.Tokens.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// <c>--scope</c> takes every following word, a misspelt option included,
+    /// and the token would then lack what that option asked for.
+    /// </summary>
+    [Theory]
+    [InlineData("--expire", "--scope", "read:devices", "--expire", "1d")]
+    [InlineData("1d", "--scope", "read:devices", "1d")]
+    [InlineData("read:device", "--scope", "read:device")]
+    [InlineData("Read:Devices", "--scope", "Read:Devices")]
+    public async Task A_word_that_is_no_scope_creates_no_token(string word, params string[] args)
+    {
+        var store = new FakeApiTokenStore();
+
+        var (exitCode, error) = await Create(store, args);
+
+        exitCode.ShouldBe(ExitCodeMapper.UsageError);
+        error.ShouldContain($"'{word}'");
+        error.ShouldContain("read:devices, read:servers, read:scenarios, write:scpi");
+        store.Current.Tokens.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task Without_restrictions_the_token_is_unrestricted()
     {

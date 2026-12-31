@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.CommandLine;
 using System.Globalization;
 using System.Text.Json;
+using IviCli.Api.Authentication;
 using IviCli.Application.Auth;
 using IviCli.Application.Logging;
 using IviCli.Domain;
@@ -63,14 +64,19 @@ public static class ApiTokenCommand
             {
                 var label = parseResult.GetValue(labelOpt) ?? string.Empty;
                 var scopes = parseResult.GetValue(scopeOpt) ?? Array.Empty<string>();
-                if (
-                    parseResult.GetResult(scopeOpt) is not null
-                    && (scopes.Length == 0 || scopes.Any(string.IsNullOrWhiteSpace))
-                )
+                if (parseResult.GetResult(scopeOpt) is not null && scopes.Length == 0)
                 {
                     Console.Error.WriteLine(
                         "error: --scope needs a scope name; omit the option for an "
                             + "unrestricted token."
+                    );
+                    return ExitCodeMapper.UsageError;
+                }
+                if (scopes.FirstOrDefault(s => !RoutePermissions.Scopes.Contains(s)) is { } other)
+                {
+                    Console.Error.WriteLine(
+                        $"error: --scope '{other}' is not one of "
+                            + $"{string.Join(", ", RoutePermissions.Scopes)}."
                     );
                     return ExitCodeMapper.UsageError;
                 }

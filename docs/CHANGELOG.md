@@ -39,13 +39,21 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   share an id because it uses the first six hex digits of the hash. When
   tokens share an id, the command prints the label of the first token only.
 
-- **Empty or blank `--scope` or `--expires` values now fail with exit code 2.**
+- **Empty or blank `--scope` or `--expires` values now create no token.**
   Before, `--scope` without a value made an unrestricted token, and an empty
   or blank `--expires` made a token that never expired. An unset shell
-  variable often causes an empty value. Values such as `1.5` or `12:30` were
-  read as dates and now fail. `api token list` checks tokens made by earlier
-  versions: check SCOPES and EXPIRES for `(unrestricted)` or `(never)`, then
-  replace unintended tokens.
+  variable often causes an empty value.
+
+  `--scope` now accepts only `read:devices`, `read:servers`,
+  `read:scenarios`, and `write:scpi`. Before, `--scope` accepted any word
+  that followed it. A misspelt option such as `--expire 1d` after `--scope`
+  could become a scope name, and the token never expired. `--expires` values
+  such as `1.5` or `12:30` were read as dates and now fail.
+
+  In `api token list`, check older tokens for `(unrestricted)`, `(never)`,
+  dates you did not mean, and words under SCOPES that are not scope names.
+  The table cuts a long list of scopes; `--json` shows all of it. Replace any
+  unintended tokens.
 
 ### Added
 
