@@ -242,7 +242,7 @@ public sealed class SocketGatewayServer : IGatewayServer
                     );
                     if (ScpiMessage.IsQuery(trimmed))
                     {
-                        _logger.LogDebug("query {Request}", DisplayText.Clip(trimmed));
+                        _logger.LogDebug("query {Request}", DisplayText.ClipForLog(trimmed));
                         if (Failed(ScpiQuery.From(trimmed), out var q))
                         {
                             GatewayTelemetry.Complete(message, ok: false);
@@ -257,14 +257,14 @@ public sealed class SocketGatewayServer : IGatewayServer
                         GatewayTelemetry.Complete(message, ok: true);
                         _logger.LogDebug(
                             "response {Response} after {Elapsed}",
-                            DisplayText.Clip(responseText),
+                            DisplayText.ClipForLog(responseText),
                             System.Diagnostics.Stopwatch.GetElapsedTime(started)
                         );
                         await writer.WriteLineAsync(responseText.AsMemory(), ct);
                     }
                     else
                     {
-                        _logger.LogDebug("write {Request}", DisplayText.Clip(trimmed));
+                        _logger.LogDebug("write {Request}", DisplayText.ClipForLog(trimmed));
                         if (Failed(ScpiCommand.From(trimmed), out var c))
                         {
                             GatewayTelemetry.Complete(message, ok: false);

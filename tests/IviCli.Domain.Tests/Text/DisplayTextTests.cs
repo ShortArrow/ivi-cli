@@ -72,5 +72,12 @@ public sealed class DisplayTextTests
     }
 
     [Fact]
+    public void Text_clipped_for_a_log_shows_as_clip_does()
+    {
+        var text = new string('\u001b', 5000);
+        DisplayText.ClipForLog(text).ToString().ShouldBe(DisplayText.Clip(text));
+    }
+
+    [Fact]
     public void The_kept_length_is_two_hundred() => DisplayText.Kept.ShouldBe(200);
 }

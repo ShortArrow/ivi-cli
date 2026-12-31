@@ -1,4 +1,5 @@
 using IviCli.Cli.Paths;
+using IviCli.Domain.Text;
 using Serilog;
 using Serilog.Events;
 using Serilog.Formatting;
@@ -33,7 +34,7 @@ public static class SerilogConfiguration
             Directory.CreateDirectory(directory);
         }
 
-        var config = new LoggerConfiguration()
+        var config = KeepClippedText(new LoggerConfiguration())
             .MinimumLevel.Is(options.MinimumLevel)
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .MinimumLevel.Override("System.Net", LogEventLevel.Warning)
@@ -57,6 +58,14 @@ public static class SerilogConfiguration
 
         return config.CreateLogger();
     }
+
+    /// <summary>
+    /// Keeps a <see cref="ClippedText"/> value as itself in a log event, so the
+    /// console formatter can tell it was clipped already and does not clip it
+    /// again.
+    /// </summary>
+    public static LoggerConfiguration KeepClippedText(LoggerConfiguration config) =>
+        config.Destructure.AsScalar<ClippedText>();
 
     /// <summary>
     /// The formatter of the stderr console sink: escaped and clipped text, and

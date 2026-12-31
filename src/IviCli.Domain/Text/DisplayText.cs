@@ -44,6 +44,13 @@ public static class DisplayText
     }
 
     /// <summary>
+    /// <see cref="Clip"/> of <paramref name="text"/>, marked as already clipped
+    /// so a log sink that clips text values leaves it as it is, and the length
+    /// it names stays that of <paramref name="text"/>.
+    /// </summary>
+    public static ClippedText ClipForLog(string text) => new(Clip(text));
+
+    /// <summary>
     /// <paramref name="text"/> escaped and not shortened, for text whose length
     /// the program controls, such as a log message template.
     /// </summary>
@@ -81,4 +88,12 @@ public static class DisplayText
                 or UnicodeCategory.Format
                 or UnicodeCategory.LineSeparator
                 or UnicodeCategory.ParagraphSeparator;
+}
+
+/// <summary>Text that <see cref="DisplayText.Clip"/> has already made safe and short.</summary>
+/// <param name="Shown">The clipped, escaped text.</param>
+public sealed record ClippedText(string Shown)
+{
+    /// <inheritdoc />
+    public override string ToString() => Shown;
 }

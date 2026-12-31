@@ -227,7 +227,7 @@ public sealed class HiSlipGatewayServer : IGatewayServer
         var device = route is not null ? config.FindDevice(route.DeviceName) : null;
         if (device is null)
         {
-            var shown = DisplayText.Clip(subAddress);
+            var shown = DisplayText.ClipForLog(subAddress);
             _logger.LogInformation(
                 "HiSLIP Initialize miss: server {Server} has no route for sub-address {SubAddress}",
                 server.Name.Value,

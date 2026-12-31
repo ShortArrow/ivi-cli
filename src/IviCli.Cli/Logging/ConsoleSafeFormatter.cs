@@ -38,6 +38,9 @@ internal sealed class ConsoleSafeFormatter(ITextFormatter inner) : ITextFormatte
     private static LogEventPropertyValue Clean(LogEventPropertyValue value) =>
         value switch
         {
+            ScalarValue { Value: ClippedText clipped } => new ScalarValue(
+                DisplayText.Escape(clipped.Shown)
+            ),
             ScalarValue scalar => Clean(scalar),
             SequenceValue sequence => new SequenceValue(sequence.Elements.Select(Clean)),
             StructureValue structure => new StructureValue(

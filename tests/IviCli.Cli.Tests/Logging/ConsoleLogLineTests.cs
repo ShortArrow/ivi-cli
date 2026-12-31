@@ -135,6 +135,56 @@ public sealed class ConsoleLogLineTests
         line.ShouldContain($"\"@sp\":\"{span.ToHexString()}\"");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Text_already_clipped_for_the_log_is_not_clipped_again(bool json)
+    {
+        var e = new LogEvent(
+            DateTimeOffset.UnixEpoch,
+            LogEventLevel.Debug,
+            null,
+            new MessageTemplateParser().Parse("query {Request}"),
+            [
+                new LogEventProperty(
+                    "Request",
+                    new ScalarValue(
+                        IviCli.Domain.Text.DisplayText.ClipForLog(new string('\u001b', 5000))
+                    )
+                ),
+            ]
+        );
+
+        var line = Render(json, e);
+
+        line.ShouldContain("(5000 chars)");
+        line.ShouldNotContain("(1220 chars)");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_gateway_trace_logged_through_the_logger_keeps_its_full_length(bool json)
+    {
+        using var output = new StringWriter();
+        using var serilog = SerilogConfiguration
+            .KeepClippedText(new Serilog.LoggerConfiguration())
+            .MinimumLevel.Debug()
+            .WriteTo.Sink(new FormattingSink(SerilogConfiguration.ConsoleFormatter(json), output))
+            .CreateLogger();
+        using var factory = new Serilog.Extensions.Logging.SerilogLoggerFactory(serilog);
+#pragma warning disable CA1848, CA1873 // logs the way the gateway does, through the extension method
+        Microsoft.Extensions.Logging.LoggerExtensions.LogDebug(
+            factory.CreateLogger("gateway"),
+            "query {Request}",
+            IviCli.Domain.Text.DisplayText.ClipForLog(new string('\u001b', 5000))
+        );
+#pragma warning restore CA1848, CA1873
+        serilog.Dispose();
+
+        output.ToString().ShouldContain("(5000 chars)");
+    }
+
     [Fact]
     public void Ordinary_text_and_numbers_are_kept()
     {
@@ -148,5 +198,13 @@ public sealed class ConsoleLogLineTests
                 )
             )
             .ShouldBe($"[01:02:03 ERR] 16777217 bytes from 温度計 \U0001F600{Environment.NewLine}");
+    }
+
+    private sealed class FormattingSink(
+        Serilog.Formatting.ITextFormatter formatter,
+        TextWriter output
+    ) : Serilog.Core.ILogEventSink
+    {
+        public void Emit(LogEvent logEvent) => formatter.Format(logEvent, output);
     }
 }
