@@ -6,6 +6,11 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ## [Unreleased]
 
+## [0.6.0] — 2027-01-01
+
+This release closes three weaknesses in the Management API's tokens; read
+the upgrade steps under Security first.
+
 ### Security
 
 - **Revoked API tokens remain revoked during concurrent requests.** Earlier
@@ -35,6 +40,10 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   run it again. Only if that is not possible, move `api-tokens.toml` out of
   the auth directory and create the tokens again.
 
+- A token that an earlier version brought back remains valid after the
+  upgrade. It is an ordinary entry in the token file. Revoke it again
+  with the new version, as described in step 5 above.
+
 - `api token revoke <id>` removes every token with that id. Two tokens can
   share an id because it uses the first six hex digits of the hash. When
   tokens share an id, the command prints the label of the first token only.
@@ -54,6 +63,33 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   dates you did not mean, and words under SCOPES that are not scope names.
   The table cuts a long list of scopes; `--json` shows all of it. Replace any
   unintended tokens.
+
+- **SCPI endpoints with trailing slashes now require the `write:scpi`
+  scope.** Through 0.5.0, any token could write to or query an
+  instrument through `POST /v1/devices/{name}/write/` and
+  `POST /v1/devices/{name}/query/`, regardless of its scopes. The trailing
+  slash skipped the scope check; paths without it returned 403. These paths
+  now require `write:scpi` and return 403 without it.
+
+- **The WebSocket now asks for the `write:scpi` scope.** Through 0.5.0,
+  it asked for `read:devices` instead. A token without that scope got 403;
+  a token with it, or without any scope restriction, got 500, so no message
+  could be sent. A token without `write:scpi` now gets 403, while one with
+  it still gets 500.
+
+### Changed (breaking)
+
+- **An unchanged mock scenario can behave differently.** A rule written
+  `MEAS:VOLT?` now answers `meas:volt?`, and the built-in identity answers
+  `*idn?` and `:*IDN?`; through 0.5.0, these were treated as unknown
+  commands and echoed back. Two rules that differ only in case now match
+  the same request, and the first one answers. A `fail` rule that matches
+  a write or a query sent through HiSLIP now ends the connection after a
+  FatalError. Before, a failed query sent the FatalError and left the
+  connection open, and a failed write told the client nothing. Quoted
+  strings and block data still match only as written, and short and long
+  forms remain different commands. A test that relied on any of these
+  requests going unanswered has to change.
 
 ### Added
 
@@ -204,13 +240,6 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   session. A record longer than the 16 MiB the gateway advertises as
   `maxRecvSize`, plus 4 KiB for headers, now ends that connection only.
 
-- **The Management API's WebSocket needs the `write:scpi` scope.** A token
-  holding only `read:devices` could open `/v1/devices/{name}/visa` and send
-  SCPI writes and queries through it. The WebSocket now needs `write:scpi`,
-  as `POST …/query` and `POST …/write` do, and a token without it gets 403.
-  A trailing slash (`…/query/`, `…/write/`, `…/visa/`) no longer skips the
-  scope check: routing sent those paths to the same endpoints.
-
 - **The Management API's WebSocket reads a fragmented message as one.**
   A message split across frames got the "fragmented frames are not
   supported" error, and then each of its remaining frames was read as a
@@ -246,10 +275,6 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   device until it restarts, so its clients can reach the device's real
   resource once the idle connection to the mock is dropped.
 
-- **A mock answers `:*IDN?` from the scenario's `idn`.** A rule ignored the
-  leading colon, but the `idn` fallback did not, so `:*IDN?` was echoed
-  back, or failed under `unmatched = "fail"`.
-
 - **`visa script`, `visa lint` and `mock scenario record` say which
   script line they could not read and why.** A parse
   failure printed the error's template, `script line {Line}: {Reason}`,
@@ -269,13 +294,6 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   initialize again after it. The HiSLIP and VXI-11 gateways also
   log why a write or query failed, which only the SOCKET and USB/IP
   gateways did.
-
-- **The mock answers a request whatever its case.** A rule written
-  `MEAS:VOLT?` now answers `meas:volt?`, as an instrument does, and the
-  built-in `*IDN?` answer responds to `*idn?`; both used to be treated as
-  unknown commands and echoed back. Quoted strings and block data still
-  match only as written, and short and long forms remain different
-  commands.
 
 - **The Windows binaries no longer write a file to `%TEMP%` each time
   they start.** Every start, `--version` included, extracted
