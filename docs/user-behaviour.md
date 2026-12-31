@@ -149,7 +149,7 @@ Skipped: repeating `visa list` cannot change the outcome.
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
 | VD-status-01 | psu1 online | `visa status psu1` | shows online yes, response time, and IDN *(docs silent on the online yes value)* | DefaultDeviceStatusProbeTests.ProbeAsync_returns_online_when_idn_query_succeeds | no | |
-| VD-status-02 | psu1 offline / no network | `visa status psu1` | shows online no and a failure reason, not "yes" *(docs silent on the offline value and failure reason)* | DefaultDeviceStatusProbeTests.ProbeAsync_returns_offline_with_message_when_backend_rejects_resolution | yes | UNTRUE |
+| VD-status-02 | psu1 offline / no network | `visa status psu1` | shows online no and a failure reason, not "yes" *(docs silent on the offline value and failure reason)* | DefaultDeviceStatusProbeTests.ProbeAsync_returns_offline_with_message_when_backend_rejects_resolution (another error, and only that the message is not empty) | yes | UNTRUE |
 | VD-status-03 | current = psu1 | `visa status` | probes psu1 | — | no | |
 | VD-status-04 | no current device | `visa status` | reports "no current device" and exits with a usage code *(docs silent)* | — | no | |
 | VD-status-05 | any | `visa status nope` | "no device named 'nope'", device-error exit *(docs silent on the exact message)* | — | no | |
@@ -377,7 +377,7 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-sact-05 | `--for` names no registered device | `activate demo --for ghost` | refused: no device named `ghost`, binding not written *(docs silent)* | — | yes | UNTRUE |
 | MK-sact-06 | `--for "bad!"` | `activate` | invalid device name, usage exit | — | no | |
 | MK-sact-07 | psu1 already bound to `other` | `activate demo --for psu1` | binding replaced by demo *(docs silent on replacement behavior)* | — | no | |
-| MK-sact-08 | gateway serving psu1 | `activate demo --for psu1` | next request on open connection answers from demo | SessionScenarioBindingRefresherTests.ChangedBinding_ReActivatesToNewScenario (the binding only, not an open connection) | yes | UNTRUE |
+| MK-sact-08 | gateway serving psu1 | `activate demo --for psu1` | next request on open connection answers from demo | SessionScenarioBindingRefresherTests.ChangedBinding_ReActivatesToNewScenario (the backend alone, not a connection through a gateway) | yes | UNTRUE |
 | MK-sact-09 | session file damaged JSON | `activate demo --for psu1` | `scenario / session storage failed`, non-zero, session file not overwritten *(docs silent on the message and the file being kept)* | — | no | DATA |
 | MK-sact-10 | older session with legacy `active_scenario` | `activate demo` | legacy promoted, new binding added | — | no | |
 | MK-sact-11 | `demo` file damaged | `activate demo --for psu1` | refused because the scenario cannot load *(docs silent)* | — | yes | UNTRUE |
@@ -389,7 +389,7 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-sdeact-02 | dmm0 bound | `deactivate --for dmm0` | only dmm0 cleared | — | no | |
 | MK-sdeact-03 | nothing bound | `deactivate --for psu1` (repeat) | success no-op *(docs silent)* | — | no | |
 | MK-sdeact-04 | no current device | `deactivate` | no device selected, usage exit *(docs silent on the no-device-selected message)* | — | no | |
-| MK-sdeact-05 | gateway serving psu1 | `deactivate --for psu1` | gateway stops using mock on next request | SessionScenarioBindingRefresherTests.NoBindingInSession_DeactivatesExistingBinding (the binding only, not an open connection) | yes | UNTRUE |
+| MK-sdeact-05 | gateway serving psu1 | `deactivate --for psu1` | gateway stops using mock on next request | SessionScenarioBindingRefresherTests.NoBindingInSession_DeactivatesExistingBinding (the backend alone, not a connection through a gateway) | yes | UNTRUE |
 | MK-sdeact-06 | session damaged | `deactivate` | storage failure, non-zero *(docs silent on the storage-failure message)* | — | no | |
 
 ### mock scenario list-active
