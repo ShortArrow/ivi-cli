@@ -17,8 +17,10 @@ public static class TransportFailureMessage
     /// <param name="operation">The operation, such as <c>query</c>.</param>
     /// <param name="inner">The backend's error.</param>
     public static string For(string operation, BackendError inner) =>
-        inner is TransportDisconnected { Reason: { Length: > 0 } reason }
-            ? $"error: transport failure during {operation}: {Escape(reason.TrimEnd('.'))}."
+        inner is TransportDisconnected disconnected
+        && disconnected.Reason.TrimEnd().TrimEnd('.') is { Length: > 0 } reason
+        && !string.IsNullOrWhiteSpace(reason)
+            ? $"error: transport failure during {operation}: {Escape(reason)}."
             : $"error: transport failure during {operation}.";
 
     /// <summary>

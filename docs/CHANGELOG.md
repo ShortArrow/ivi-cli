@@ -66,14 +66,17 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
-- **`visa query`, `visa read` and `visa write` append a non-empty backend
-  reason to `error: transport failure during <op>.` when the backend reports
-  a disconnected transport, including failures before connection such as
-  `connect failed: ...`.** A timeout or an empty reason keeps the plain line.
-  Control characters in the reason become `\xNN`; format characters, line and
-  paragraph separators, and lone surrogates become `\uNNNN`, or
-  `\UNNNNNNNN` above U+FFFF. This escaping protects only the error line; the
-  same reason still appears unescaped in the console log line on stderr.
+- **`visa query`, `visa read` and `visa write` append a backend reason
+  that is not empty, blank or only full stops to
+  `error: transport failure during <op>.` when the backend reports a
+  disconnected transport, including failures before connection such as
+  `connect failed: ...`.** A timeout keeps the plain line. The reason is
+  escaped in the error line: control characters become `\xNN`; format
+  characters, line and paragraph separators, and lone surrogates become
+  `\uNNNN`, or `\UNNNNNNNN` above U+FFFF. The reason still appears
+  unescaped in the console log line on stderr in the default text log
+  format; with `--log-format json`, control characters are escaped there,
+  but format characters are not.
 - **Fixed oversized and fragmented RPC reply handling in the VXI-11 client backend.** Each RPC reply record is limited to 16 MiB plus 4 KiB, and each query or read answer is limited to 16 MiB across its device_read replies. Records split into several fragments are refused. Exceeding either limit or splitting a record into fragments fails an open, query, read, write, or trigger with a transport error and drops that session; during close, a refused reply stops the teardown, and the connection is still released.
 - **The HiSLIP gateway escapes an unknown sub-address before showing it.**
   When no route matched the sub-address a client sent in `Initialize`,

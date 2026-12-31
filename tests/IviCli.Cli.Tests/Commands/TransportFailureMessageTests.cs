@@ -68,6 +68,33 @@ public sealed class TransportFailureMessageTests
             .ShouldBe("error: transport failure during query.");
     }
 
+    [Theory]
+    [InlineData(".")]
+    [InlineData("...")]
+    [InlineData(" ")]
+    public void A_reason_of_only_full_stops_or_spaces_keeps_the_plain_line(string reason)
+    {
+        TransportFailureMessage
+            .For("query", new TransportDisconnected(reason))
+            .ShouldBe("error: transport failure during query.");
+    }
+
+    [Fact]
+    public void A_high_surrogate_ending_a_reason_is_escaped()
+    {
+        TransportFailureMessage
+            .For("read", new TransportDisconnected("a\uD83D"))
+            .ShouldBe("error: transport failure during read: a\\uD83D.");
+    }
+
+    [Fact]
+    public void Letters_and_a_surrogate_pair_outside_the_basic_plane_are_kept()
+    {
+        TransportFailureMessage
+            .For("read", new TransportDisconnected("温度 \U0001F600"))
+            .ShouldBe("error: transport failure during read: 温度 \U0001F600.");
+    }
+
     [Fact]
     public void A_timeout_keeps_the_plain_line()
     {
