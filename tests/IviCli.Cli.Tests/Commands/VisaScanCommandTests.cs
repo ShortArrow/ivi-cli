@@ -221,6 +221,18 @@ public sealed class VisaScanCommandTests
         lines[^1].ShouldEndWith($"[{new string('A', 200)}… (5000 chars)]");
     }
 
+    [Fact]
+    public void RenderHuman_clips_a_long_detail()
+    {
+        var detail = new string('D', 5000);
+
+        var lines = VisaScanCommand.RenderHuman(
+            ScanOf(Discovered("TCPIP::10.0.0.9::5025::SOCKET", detail: detail))
+        );
+
+        lines[^1].ShouldEndWith($"({new string('D', 200)}… (5000 chars))");
+    }
+
     private static ScanResult ScanOf(params DiscoveredResource[] resources) => new([.. resources]);
 
     private static DiscoveredResource Discovered(
