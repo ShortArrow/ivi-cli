@@ -12,6 +12,7 @@ using IviCli.Domain;
 using IviCli.Domain.Auth;
 using IviCli.Domain.Configuration;
 using IviCli.Domain.Servers;
+using IviCli.Infrastructure.Servers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -324,27 +325,23 @@ public static class ApiCommand
                     Console.Error.WriteLine("error: Management API is not running.");
                     return ExitCodeMapper.DeviceError;
                 }
-                try
+                using var process = RecordedProcess.Find(entry);
+                if (process is null)
                 {
-                    using var process = Process.GetProcessById(entry.ProcessId);
-                    SignalGracefulExit(process);
-                    if (!process.WaitForExit(5000))
-                    {
-                        process.Kill(entireProcessTree: true);
-                    }
-                    _ = await registry.DeleteAsync(ServerName.ManagementApi, ct);
-                    Console.WriteLine("Management API stopped.");
-                    return ExitCodeMapper.Success;
-                }
-                catch (ArgumentException)
-                {
-                    // Process is already gone — clean up the stale PID file.
                     _ = await registry.DeleteAsync(ServerName.ManagementApi, ct);
                     Console.WriteLine(
                         "Management API was not running (cleaned up stale PID file)."
                     );
                     return ExitCodeMapper.Success;
                 }
+                SignalGracefulExit(process);
+                if (!process.WaitForExit(5000))
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                _ = await registry.DeleteAsync(ServerName.ManagementApi, ct);
+                Console.WriteLine("Management API stopped.");
+                return ExitCodeMapper.Success;
             }
         );
         return cmd;

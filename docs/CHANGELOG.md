@@ -6,6 +6,17 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **`api stop` and `server stop` no longer end another program.** If a
+  listener is killed or crashes, its record remains, and the system can
+  give its process ID to a later program. The commands used to end that
+  program. They now compare the process start time with the record write
+  time. A process that started more than a minute after the record was
+  written is another program. The command leaves it alone, removes the
+  stale record, and says the server was not running. `server status`,
+  `mock serve`, and `mock unserve` use the same check.
+
 ## [0.6.0] — 2027-01-01
 
 This release closes three weaknesses in the Management API's tokens; read

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using IviCli.Application.Servers;
 using IviCli.Domain;
 using IviCli.Domain.Servers;
+using IviCli.Infrastructure.Servers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -162,7 +163,7 @@ public static class ServerLifecycleCommand
                 }
 
                 var entry = ok.Value;
-                var killed = TryKillProcess(entry.ProcessId);
+                var killed = TryKillProcess(entry);
                 if (!killed)
                 {
                     // Process already gone; remove the stale PID file anyway.
@@ -180,21 +181,20 @@ public static class ServerLifecycleCommand
         return cmd;
     }
 
-    private static bool TryKillProcess(int pid)
+    private static bool TryKillProcess(ServerProcessEntry entry)
     {
+        using var proc = RecordedProcess.Find(entry);
+        if (proc is null)
+        {
+            return false;
+        }
         try
         {
-            using var proc = Process.GetProcessById(pid);
             proc.Kill(entireProcessTree: false);
             // Wait a brief moment for the OS to reap the process so a
             // subsequent `server status` does not still report running.
             proc.WaitForExit(milliseconds: 5_000);
             return true;
-        }
-        catch (ArgumentException)
-        {
-            // No such process.
-            return false;
         }
         catch (InvalidOperationException)
         {
@@ -279,14 +279,7 @@ public static class ServerLifecycleCommand
         {
             return "[stopped]";
         }
-        try
-        {
-            using var proc = Process.GetProcessById(entry.ProcessId);
-            return $"[running pid {entry.ProcessId}]";
-        }
-        catch (ArgumentException)
-        {
-            return $"[stale pid {entry.ProcessId}]";
-        }
+        using var proc = RecordedProcess.Find(entry);
+        return proc is null ? $"[stale pid {entry.ProcessId}]" : $"[running pid {entry.ProcessId}]";
     }
 }

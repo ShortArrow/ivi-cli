@@ -112,7 +112,7 @@ public sealed class UnserveMockCommandHandler
             return Fail(new UnserveMockRegistryFailure(recordErr.Err));
         }
         var entry = ((Result<ServerProcessEntry?, ServerProcessRegistryError>.Ok)record).Value;
-        if (entry is not null && _liveness.IsAlive(entry.ProcessId))
+        if (entry is not null && _liveness.IsAlive(entry))
         {
             return Fail(new UnserveMockServerRunning(serverName, entry.ProcessId));
         }

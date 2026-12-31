@@ -84,9 +84,13 @@ CLI verbs (`src/IviCli.Cli/Commands/ApiCommand.cs`):
   sibling `api stop` can locate the running process. Cleans up the
   PID on exit. Cancellation token (Ctrl+C) propagates through the
   `IHost.RunAsync(ct)` cast.
-- `ivicli api stop` — reads the reserved PID, sends a graceful exit
-  (CloseMainWindow on Windows, Kill non-tree on POSIX) with a 5 s
-  grace window, then force-kills. Stale PID files clean up.
+- `ivicli api stop` reads the reserved PID and looks for the process that
+  wrote the record. A process that started more than a minute after the
+  record was written is another program. The command leaves it alone,
+  removes the stale record, and says the server was not running.
+  Otherwise, it sends a graceful exit with a five second grace window.
+  On Windows it uses `CloseMainWindow`. On POSIX it uses a non-tree
+  `Kill`, then force-kills if needed.
 
 Default bind = `127.0.0.1`. Non-loopback bind logs a Warning that
 authentication is not implemented in v1 (see §5).
