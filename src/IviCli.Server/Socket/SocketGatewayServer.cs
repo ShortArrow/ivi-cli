@@ -9,6 +9,7 @@ using IviCli.Domain.Configuration;
 using IviCli.Domain.Devices;
 using IviCli.Domain.Scpi;
 using IviCli.Domain.Servers;
+using IviCli.Domain.Text;
 using Microsoft.Extensions.Logging;
 
 namespace IviCli.Server.Socket;
@@ -22,6 +23,13 @@ namespace IviCli.Server.Socket;
 /// </summary>
 public sealed class SocketGatewayServer : IGatewayServer
 {
+    /// <summary>
+    /// The longest line a client may send, in characters; a longer one
+    /// ends the connection. Matches the 16 MiB the VXI-11 and HiSLIP
+    /// gateways accept per message.
+    /// </summary>
+    public const int MaxLineChars = 16 * 1024 * 1024;
+
     private readonly IBackendFactory _backendFactory;
     private readonly IScenarioBindingRefresher _refresher;
     private readonly ILogger<SocketGatewayServer> _logger;
@@ -152,7 +160,7 @@ public sealed class SocketGatewayServer : IGatewayServer
         {
             using var tcp = client;
             using var stream = tcp.GetStream();
-            using var reader = new StreamReader(stream, Encoding.UTF8, leaveOpen: true);
+            var reader = new BoundedLineReader(stream, MaxLineChars);
             using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true)
             {
                 NewLine = "\n",
@@ -196,6 +204,11 @@ public sealed class SocketGatewayServer : IGatewayServer
                     {
                         break;
                     }
+                    catch (InvalidDataException ex)
+                    {
+                        _logger.LogWarning("closing connection: {Reason}", ex.Message);
+                        break;
+                    }
                     if (line is null)
                     {
                         break;
@@ -229,7 +242,7 @@ public sealed class SocketGatewayServer : IGatewayServer
                     );
                     if (ScpiMessage.IsQuery(trimmed))
                     {
-                        _logger.LogDebug("query {Request}", TraceText.Clip(trimmed));
+                        _logger.LogDebug("query {Request}", DisplayText.ClipForLog(trimmed));
                         if (Failed(ScpiQuery.From(trimmed), out var q))
                         {
                             GatewayTelemetry.Complete(message, ok: false);
@@ -244,14 +257,14 @@ public sealed class SocketGatewayServer : IGatewayServer
                         GatewayTelemetry.Complete(message, ok: true);
                         _logger.LogDebug(
                             "response {Response} after {Elapsed}",
-                            TraceText.Clip(responseText),
+                            DisplayText.ClipForLog(responseText),
                             System.Diagnostics.Stopwatch.GetElapsedTime(started)
                         );
                         await writer.WriteLineAsync(responseText.AsMemory(), ct);
                     }
                     else
                     {
-                        _logger.LogDebug("write {Request}", TraceText.Clip(trimmed));
+                        _logger.LogDebug("write {Request}", DisplayText.ClipForLog(trimmed));
                         if (Failed(ScpiCommand.From(trimmed), out var c))
                         {
                             GatewayTelemetry.Complete(message, ok: false);

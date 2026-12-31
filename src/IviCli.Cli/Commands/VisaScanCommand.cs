@@ -9,6 +9,7 @@ using IviCli.Application.Devices;
 using IviCli.Application.Logging;
 using IviCli.Domain;
 using IviCli.Domain.Devices;
+using IviCli.Domain.Text;
 using IviCli.Domain.Visa;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -316,8 +317,8 @@ public static class VisaScanCommand
 
     private static string Suffixes(DiscoveredResource r)
     {
-        var suffix = r.Idn is not null ? $"   [{r.Idn}]" : string.Empty;
-        return r.Detail is not null ? $"{suffix}   ({r.Detail})" : suffix;
+        var suffix = r.Idn is not null ? $"   [{DisplayText.Clip(r.Idn)}]" : string.Empty;
+        return r.Detail is not null ? $"{suffix}   ({DisplayText.Clip(r.Detail)})" : suffix;
     }
 
     /// <summary>

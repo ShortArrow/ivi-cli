@@ -144,6 +144,41 @@ public sealed class TlsHotReloadTests
     }
 
     [Fact]
+    public async Task A_rotation_that_expires_at_this_very_moment_keeps_the_old_certificate()
+    {
+        var cert1 = NewPfx();
+        var expiry = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(2), TimeSpan.Zero);
+        var expiring = NewPfx(notAfter: expiry);
+        var certPath = WritePfx(cert1.Pfx);
+        try
+        {
+            var config = FileTlsConfig(certPath);
+            var initial = TlsCertificateLoader.Load(config).ShouldBeOk();
+            var rotation = new RotatingTlsCertificate(
+                initial,
+                config,
+                NullLogger.Instance,
+                NullAuditLog.Instance,
+                new FixedTimeProvider(expiry)
+            );
+
+            Rotate(certPath, expiring.Pfx);
+            await rotation.PollOnceAsync(CancellationToken.None);
+
+            rotation.Current.ServerCertificate.Thumbprint.ShouldBe(cert1.Thumbprint);
+        }
+        finally
+        {
+            File.Delete(certPath);
+        }
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
     public async Task A_successful_rotation_is_audited()
     {
         var cert1 = NewPfx();

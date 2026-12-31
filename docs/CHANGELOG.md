@@ -66,6 +66,64 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **Human `visa scan` output now escapes and clips the scanned device's
+  `*IDN?` identity.** The `*IDN?` reply, shown with `visa scan --verbose`,
+  could print control characters as they were, allowing an unchosen device to write
+  escape sequences or forged lines to the terminal. The detail text,
+  which `ivicli` composes and which holds no text from a network peer, goes
+  through the same escaping and clipping. Control and format characters, line
+  and paragraph separators, and lone surrogates become `\uXXXX` or
+  `\UXXXXXXXX`. Text longer than 200 UTF-16 code units is cut there and
+  followed by `… (N chars)`; shorter text is not cut. `visa scan --json` is
+  unchanged.
+- **`visa query`, `visa read` and `visa write` append a backend reason that has
+  anything left after trailing full stops and whitespace are removed to
+  `error: transport failure during <op>.` when the backend reports a
+  disconnected transport, including failures before connection such as
+  `connect failed: ...`.** A failure the backend reports as a timeout
+  (`TransportTimeout`) keeps the plain line. Trailing full stops and
+  whitespace are removed before escaping. The reason is escaped and clipped;
+  the clip length is the length after that removal. The stderr console log line
+  is escaped and clipped the same way in both human-readable and JSON formats,
+  and exceptions are not printed there. Console log output is no longer
+  coloured. The console log line no longer carries a stack trace; it stays in
+  the file log. `visa script`'s assert and values error lines escape and clip
+  the response and the reason the same way. Gateway trace lines use the same
+  escaping, including format characters. A script matching the exact old error
+  line no longer matches when a reason is present.
+- **Fixed oversized and fragmented RPC reply handling in the VXI-11 client backend.** Each RPC reply record is limited to 16 MiB plus 4 KiB, and each query or read answer is limited to 16 MiB across its device_read replies. Records split into several fragments are refused. Exceeding either limit or splitting a record into fragments fails an open, query, read, write, or trigger with a transport error and drops that session; during close, a refused reply stops the teardown, and the connection is still released.
+- **The HiSLIP gateway escapes an unknown sub-address before showing it.**
+  When no route matched the sub-address a client sent in `Initialize`,
+  the gateway put it into its log and into the `FatalError` text as sent,
+  so a line break in it started a forged line in a plain-text log. It now
+  shows the sub-address with control characters escaped and clipped, as
+  the SOCKET gateway already shows client input.
+- **The USB/IP gateway ends an attach whose OUT transfer passes 16 MiB.**
+  A `USBIP_CMD_SUBMIT` sized the gateway's buffer from the length the host
+  announced, so a host that could reach the gateway (only local processes
+  under the default loopback bind) could make it allocate up to 2 GiB per
+  transfer and end every other session with it. A longer OUT transfer now
+  ends that attach only, with a warning in the log. A USBTMC message or a
+  CDC-ACM line that grows past 16 MiB over several transfers stalls the
+  endpoint and is dropped.
+
+- **The SOCKET gateway ends a connection whose line passes 16 MiB.** It
+  read each SCPI line with no limit, so a client that could reach the
+  gateway (only local processes under the default loopback bind) and sent
+  bytes with no line end grew its memory without bound and ended every
+  other session with it. A line longer than 16 Mi characters now ends that
+  connection only, with a warning in the log. Lines are read a buffer at a
+  time, so a long line is taken about as fast as before the limit.
+
+- **The HiSLIP gateway holds a client to the maximum message size it
+  advertises.** A message header's 64-bit length sized the gateway's
+  buffer, and `Data` messages without a `DataEnd` were joined with no
+  limit, so a client that could reach the gateway (only local processes
+  under the default loopback bind) could make it allocate up to 2 GiB per
+  message or grow without bound, and end every other session with it. A
+  message, or a run of `Data` messages, longer than 16 MiB now gets a
+  `FatalError` and ends that connection only.
+
 - **The VXI-11 gateway refuses an oversized record before allocating it.**
   A client that could reach the gateway (only local processes under the
   default loopback bind) could send a 4-byte record marker announcing up
