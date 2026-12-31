@@ -116,9 +116,15 @@ behaves as "unrestricted, never expires" per §1.
 ```
 
 `--expires` accepts:
-- Relative shortcuts: `30s` / `5m` / `12h` / `30d` — added to UTC now.
-- ISO-8601 absolute instants: `2027-01-01T00:00:00Z`.
-- Malformed input → `UsageError` exit code with a clean message.
+- Relative shortcuts: `30s`, `5m`, `12h`, `30d`, added to UTC now.
+- Dates: `yyyy-MM-dd`.
+- Date-times: `yyyy-MM-ddTHH:mm`, `yyyy-MM-ddTHH:mm:ss` with an optional
+  fraction, or `yyyy-MM-dd HH:mm:ss`.
+- Date-times accept an optional offset. Without one, they use UTC.
+- Malformed input gives a `UsageError` with exit code 2 and a clean message.
+
+An empty or blank `--scope` or `--expires` value gives a `UsageError` with
+exit code 2.
 
 `token list` (table + JSON) gains `SCOPES` and `EXPIRES` columns.
 `(unrestricted)` and `(never)` render for legacy tokens.
