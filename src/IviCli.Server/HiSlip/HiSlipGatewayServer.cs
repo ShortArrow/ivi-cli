@@ -11,6 +11,7 @@ using IviCli.Domain.Devices;
 using IviCli.Domain.Protocols;
 using IviCli.Domain.Scpi;
 using IviCli.Domain.Servers;
+using IviCli.Domain.Text;
 using Microsoft.Extensions.Logging;
 
 namespace IviCli.Server.HiSlip;
@@ -226,7 +227,7 @@ public sealed class HiSlipGatewayServer : IGatewayServer
         var device = route is not null ? config.FindDevice(route.DeviceName) : null;
         if (device is null)
         {
-            var shown = TraceText.Clip(subAddress);
+            var shown = DisplayText.Clip(subAddress);
             _logger.LogInformation(
                 "HiSLIP Initialize miss: server {Server} has no route for sub-address {SubAddress}",
                 server.Name.Value,

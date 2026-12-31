@@ -71,15 +71,14 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   removed to `error: transport failure during <op>.` when the backend
   reports a disconnected transport, including failures before connection
   such as `connect failed: ...`.** A failure the backend reports as a
-  timeout (`TransportTimeout`) keeps the plain line. Trailing full stops
-  and whitespace are removed, not escaped. The reason is escaped in the
-  error line: control characters become `\xNN`; format characters, line
-  and paragraph separators, and lone surrogates become `\uNNNN`, or
-  `\UNNNNNNNN` above U+FFFF. The reason still appears unescaped in the
-  console log line on stderr in the default text log format; with
-  `--log-format json`, the JSON log line escapes, of the control and
-  format characters, only those below U+0020; DEL, U+0080-U+009F and
-  format characters stay raw there.
+  timeout (`TransportTimeout`) keeps the plain line. Trailing full stops and
+  whitespace are removed before escaping. The reason uses the same escaping
+  and 200-code-unit clipping as other displayed text, including the full
+  length when clipped. The stderr console log line is escaped and clipped
+  the same way in both human-readable and JSON formats, and exceptions are
+  not printed there. Gateway trace lines use the same escaping, including
+  format characters. A script matching the exact old error line no longer
+  matches when a reason is present.
 - **Fixed oversized and fragmented RPC reply handling in the VXI-11 client backend.** Each RPC reply record is limited to 16 MiB plus 4 KiB, and each query or read answer is limited to 16 MiB across its device_read replies. Records split into several fragments are refused. Exceeding either limit or splitting a record into fragments fails an open, query, read, write, or trigger with a transport error and drops that session; during close, a refused reply stops the teardown, and the connection is still released.
 - **The HiSLIP gateway escapes an unknown sub-address before showing it.**
   When no route matched the sub-address a client sent in `Initialize`,

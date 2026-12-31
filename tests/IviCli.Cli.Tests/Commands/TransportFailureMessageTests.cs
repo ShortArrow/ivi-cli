@@ -33,7 +33,7 @@ public sealed class TransportFailureMessageTests
     {
         TransportFailureMessage
             .For("query", new TransportDisconnected("bad\u001b[2J\r\nerror: forged"))
-            .ShouldBe("error: transport failure during query: bad\\x1B[2J\\x0D\\x0Aerror: forged.");
+            .ShouldBe("error: transport failure during query: bad\\u001B[2J\\u000D\\u000Aerror: forged.");
     }
 
     [Fact]
@@ -102,8 +102,20 @@ public sealed class TransportFailureMessageTests
     public void A_null_reason_keeps_the_plain_line()
     {
         TransportFailureMessage
+            // nullable-escape: a plugin backend can still pass a null reason at run time.
             .For("query", new TransportDisconnected(null!))
             .ShouldBe("error: transport failure during query.");
+    }
+
+    [Fact]
+    public void A_long_reason_is_clipped_with_its_length()
+    {
+        var reason = new string('\u001b', 1024 * 1024);
+        TransportFailureMessage
+            .For("query", new TransportDisconnected(reason))
+            .ShouldBe(
+                $"error: transport failure during query: {string.Concat(Enumerable.Repeat("\\u001B", 200))}… (1048576 chars)."
+            );
     }
 
     [Fact]

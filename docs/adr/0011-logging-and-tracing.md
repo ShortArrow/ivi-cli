@@ -55,6 +55,14 @@ Both Phase 1 sinks are enabled by default. `--quiet` and `--log-file` modify con
   [10:23:47 WRN] device 'psu1' not found
   ```
 
+- **The console sink escapes and clips text values.** Control, format, line
+  and paragraph separator characters, and lone surrogates are written as
+  `\uNNNN`, or `\UNNNNNNNN` above U+FFFF. Text is clipped to 200 UTF-16 code
+  units, without splitting a surrogate pair, and includes the full length
+  when clipped. Numeric values remain numeric. This applies to both human
+  readable and JSON console formats. Exceptions are omitted from the console
+  event and retained by the file sink.
+
 - **File** — structured JSON, one record per line (CLEF-compatible):
 
   ```json
@@ -132,7 +140,10 @@ The CLI's data output (`--json` blobs, human-readable result text) goes to **std
 Reaffirming ADRs 0014 and 0017:
 
 - VOs use `ToLogString()` to mask hostnames, serial numbers, and other instrument internals.
-- `Exception.Message` is logged via `IviError.Cause` to the file sink only. The stderr / stdout user-facing message is constructed from `IviError.Message`, which is template-controlled and free of unmasked data.
+- `visa query`, `visa read` and `visa write` can put a disconnected
+  backend's reason in the error line, after trailing full stops and
+  whitespace are removed. The reason is escaped and clipped; exceptions are
+  not echoed to stdout or stderr.
 - The `--json` payload is governed by the explicit-whitelist rule in ADR 0017 §7; it is not a logging surface.
 
 ### 13. Configuration locus
