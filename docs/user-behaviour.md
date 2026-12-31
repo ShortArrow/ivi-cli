@@ -4,7 +4,7 @@ For every `ivicli` command and the states that change its result, the table reco
 
 - **Then** comes from [PRD.md](PRD.md), the [README](../README.md), [cli-reference.md](cli-reference.md), the [glossary](domain-glossary.md) and the ADRs. *(docs silent)* means that none of these documents states the Then; *(docs silent on ...)* names the part that none states. There the row gives what a user would reasonably expect.
 - **Pinned by** names a test that asserts the Then or part of it, or `—` if none does; a note in parentheses, where present, says that the test asserts less or the opposite.
-- **Differs** is `yes` when today's behaviour differs from the Then, `no` when it matches, and `unknown` when nobody has checked; every `yes` was seen by running `ivicli`, except VD-scan-07 and VD-scan-08, which were found by reading the code; a `no` without a test in **Pinned by** may rest on reading the code only; a `yes` remains a defect until the behaviour or the Then is corrected.
+- **Differs** is `yes` when today's behaviour differs from the Then, `no` when it matches, and `unknown` when it was not checked. Every `yes` was seen by running `ivicli`, except VD-scan-07, VD-scan-08 and VD-scan-15, which were found by reading the code. A `no` without a test in **Pinned by** may rest on reading the code only. The rows left `unknown` need a scan of a real network, a change to the machine's IVI Configuration Store, or an interrupt within a write that ends in milliseconds. A `yes` remains a defect until the behaviour or the Then is corrected.
 - **Risk** marks `DATA` where the user can lose data and `UNTRUE` where the user is told something untrue.
 
 > This file is a living document: changing a command's behaviour updates its rows in the same pull request.
@@ -18,21 +18,21 @@ For every `ivicli` command and the states that change its result, the table reco
 | VD-root-02 | any state | `ivicli --help` | usage, exit 0 *(docs silent on the `--help` output)* | RootCommandTests.Help_prints_usage_and_exits_zero | no | |
 | VD-root-03 | any state | `ivicli --version` | version printed, exit 0 | RootCommandTests.Version_exits_zero (exit code only; text not asserted) | no | |
 | VD-root-04 | any state | `ivicli frobnicate` | error naming the unknown command, exit 2 *(docs silent on the error naming the unknown command)* | RootCommandTests.An_unknown_subcommand_still_fails (non-zero exit and some text on stderr; neither the code nor the name) | yes | |
-| VD-root-05 | damaged config.toml | `ivicli`, `--help`, `--version` | still print help/version (config not needed) *(docs silent on behavior with damaged `config.toml` and `--version`)* | — | unknown | |
-| VD-root-06 | any state | `ivicli -q visa list` / `--log-format json` | console logs below Warning suppressed / JSON logs; command output unchanged | — | unknown | |
+| VD-root-05 | damaged config.toml | `ivicli`, `--help`, `--version` | still print help/version (config not needed) *(docs silent on behavior with damaged `config.toml` and `--version`)* | — | no | |
+| VD-root-06 | any state | `ivicli -q visa list` / `--log-format json` | console logs below Warning suppressed / JSON logs; command output unchanged | — | no | |
 
 Skipped: repeating, ordering, and Ctrl+C cannot change the root's outcome.
 
 ### visa
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| VD-visa-01 | any state | `ivicli visa` (no subcommand) | lists visa subcommands; non-zero or zero exit consistent with root *(docs silent on the listed subcommands and exit status)* | — | unknown | |
+| VD-visa-01 | any state | `ivicli visa` (no subcommand) | lists visa subcommands; non-zero or zero exit consistent with root *(docs silent on the listed subcommands and exit status)* | — | no | |
 
 ### visa add
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
 | VD-add-01 | first run, no config.toml | `visa add psu1 TCPIP0::h::inst0::INSTR` | config created with psu1, "added device psu1", exit 0 *(docs silent on the config creation and message)* | AddDeviceCommandHandlerTests.Handle_WithValidCommand_AddsDeviceAndReturnsName | no | |
-| VD-add-02 | config with other devices | `visa add psu2 …` | psu2 appended, others untouched *(docs silent)* | — | unknown | DATA |
+| VD-add-02 | config with other devices | `visa add psu2 …` | psu2 appended, others untouched *(docs silent)* | — | no | DATA |
 | VD-add-03 | psu1 exists | `visa add psu1 <other resource>` | psu1 updated to the new resource | AddDeviceCommandHandlerTests.Handle_WithDuplicateName_ReturnsAddDeviceNameTaken (pins the opposite) | yes | |
 | VD-add-04 | psu1 exists | same `visa add psu1 <same resource>` repeated | succeeds; config unchanged | AddDeviceCommandHandlerTests.Handle_WithDuplicateName_ReturnsAddDeviceNameTaken (pins the opposite) | yes | |
 | VD-add-05 | a prior `visa scan` listed [1] | `visa add 1 psu1` | registers scan result [1] as psu1 | — | yes | |
@@ -41,17 +41,17 @@ Skipped: repeating, ordering, and Ctrl+C cannot change the root's outcome.
 | VD-add-08 | any | malformed resource `foo` | "invalid VISA resource 'foo'", nothing saved *(docs silent on the exact error and nothing saved)* | AddDeviceCommandHandlerTests.Handle_WithInvalidResource_ReturnsAddDeviceInvalidResource | no | |
 | VD-add-09 | any | resource `MOCK::INSTR` | refused, points to `mock serve` | AddDeviceCommandHandlerTests.Handle_WithMockResource_ReturnsAddDeviceMockResourceAndSavesNothing | no | |
 | VD-add-10 | any | `--timeout-ms -5` / `abc` | error on invalid timeout, nothing saved, exit 2 *(docs silent on nothing being saved)* | AddDeviceCommandHandlerTests.Handle_WithInvalidTimeout_ReturnsAddDeviceInvalidTimeout (-1 only; not the exit code) | yes | |
-| VD-add-11 | any | ASRL resource + `--baud 19200 --parity even …` | serial settings saved, unspecified ones at 9600 8-N-1 without flow control | AddDeviceSerialOptionsTests (class) | unknown | |
-| VD-add-12 | any | `--baud`/`--parity` etc. on a TCPIP resource | refused: serial settings only for ASRL | AddDeviceSerialOptionsTests (class) | unknown | |
-| VD-add-13 | any | `--parity weird` / `--data-bits 9` / `--stop-bits 3` | `invalid <field>` error, nothing saved *(docs silent on the error message and nothing being saved)* | AddDeviceSerialOptionsTests (class) | unknown | |
+| VD-add-11 | any | ASRL resource + `--baud 19200 --parity even …` | serial settings saved, unspecified ones at 9600 8-N-1 without flow control | AddDeviceSerialOptionsTests (class) | no | |
+| VD-add-12 | any | `--baud`/`--parity` etc. on a TCPIP resource | refused: serial settings only for ASRL | AddDeviceSerialOptionsTests (class) | no | |
+| VD-add-13 | any | `--parity weird` / `--data-bits 9` / `--stop-bits 3` | `invalid <field>` error, nothing saved *(docs silent on the error message and nothing being saved)* | AddDeviceSerialOptionsTests (class) | no | |
 | VD-add-14 | any | `--read-termination crlf` on SOCKET | saved, no warning *(docs silent on saving and the absence of a warning)* | VisaSerialCommandsTests.A_terminator_on_a_SOCKET_device_is_saved_without_a_warning | no | |
 | VD-add-15 | any | terminator on HiSLIP/VXI-11 | saved with a warning that it has no effect | VisaSerialCommandsTests.A_terminator_on_a_HiSLIP_device_is_saved_with_a_warning | no | |
-| VD-add-16 | any | `--read-termination xyz` | invalid termination error, nothing saved *(docs silent on the error and nothing saved)* | — | unknown | |
+| VD-add-16 | any | `--read-termination xyz` | invalid termination error, nothing saved *(docs silent on the error and nothing saved)* | — | no | |
 | VD-add-17 | damaged config.toml (invalid TOML) | `visa add psu1 …` | configuration error; damaged file NOT overwritten *(docs silent on the file not being overwritten)* | AddDeviceCommandHandlerTests.Handle_WhenStoreLoadFails_ReturnsAddDeviceStorageFailure | no | DATA |
 | VD-add-18 | config dir not writable | `visa add …` | "configuration storage failed", exit config error, no success message *(docs silent on the message)* | AddDeviceCommandHandlerTests.Handle_WhenStoreSaveFails_ReturnsAddDeviceStorageFailure | no | UNTRUE |
-| VD-add-19 | config written by an older version | `visa add …` | older entries preserved after save *(docs silent on preservation of older entries after save)* | — | unknown | DATA |
-| VD-add-20 | two processes at once | `visa add a …` and `visa add b …` concurrently | both a and b present afterwards *(docs silent)* | TomlConfigStoreConcurrencyTests.A_load_during_saves_always_sees_a_whole_document (whole-file only, not lost update) | unknown | DATA |
-| VD-add-21 | device absent / no network | `visa add` | registers without contacting the device *(docs silent on whether registration contacts the device)* | — | unknown | |
+| VD-add-19 | config written by an older version | `visa add …` | older entries preserved after save *(docs silent on preservation of older entries after save)* | — | no | DATA |
+| VD-add-20 | two processes at once | `visa add a …` and `visa add b …` concurrently | both a and b present afterwards *(docs silent)* | TomlConfigStoreConcurrencyTests.A_load_during_saves_always_sees_a_whole_document (whole-file only, not lost update) | yes | DATA |
+| VD-add-21 | device absent / no network | `visa add` | registers without contacting the device *(docs silent on whether registration contacts the device)* | — | no | |
 
 ### visa remove
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -65,7 +65,7 @@ Skipped: repeating, ordering, and Ctrl+C cannot change the root's outcome.
 | VD-remove-07 | psu1 has a scenario binding | `visa remove psu1` | binding cleared | RemoveDeviceCommandHandlerTests.Handle_ClearsTheRemovedDevicesScenarioBindingAndNoOther | no | |
 | VD-remove-08 | binding cannot be cleared (state dir not writable) | `visa remove psu1` | told device removed but binding not, with the fix command *(docs silent on the device-removed message)* | RemoveDeviceCommandHandlerTests.Handle_WhenTheBindingCannotBeCleared_ReportsTheRemovedDeviceAndAudits | no | |
 | VD-remove-09 | damaged config | `visa remove psu1` | configuration error; file not overwritten *(docs silent on the file not being overwritten)* | RemoveDeviceCommandHandlerTests.Handle_WhenStoreLoadFails_ReturnsRemoveDeviceStorageFailure | no | DATA |
-| VD-remove-10 | damaged state.json | `visa remove psu1` | nothing removed, session error *(docs silent on the session error)* | RemoveDeviceCommandHandlerTests.Handle_WhenTheSessionCannotBeRead_RemovesNothing | no | |
+| VD-remove-10 | damaged session.json | `visa remove psu1` | nothing removed, session error *(docs silent on the session error)* | RemoveDeviceCommandHandlerTests.Handle_WhenTheSessionCannotBeRead_RemovesNothing | no | |
 | VD-remove-11 | config not writable | `visa remove psu1` | storage error, binding untouched *(docs silent on the message)* | RemoveDeviceCommandHandlerTests.Handle_WhenTheConfigSaveFails_LeavesTheBindingAlone | no | |
 | VD-remove-12 | psu1 just removed | `visa remove psu1` again | "no device named 'psu1'" *(docs silent on the message)* | RemoveDeviceCommandHandlerTests.Handle_WithUnknownDevice_ReturnsRemoveDeviceNotFound | no | |
 | VD-remove-13 | psu1 used by a server route | `visa remove psu1` | psu1 and its route are removed; no dangling route | — | no | |
@@ -78,7 +78,7 @@ Skipped: repeating, ordering, and Ctrl+C cannot change the root's outcome.
 | VD-list-03 | devices exist | `visa list --json` | valid JSON array + default *(docs silent on the array and default fields)* | DeviceListingFormatterTests.FormatJson_writes_each_device_and_the_default | no | |
 | VD-list-04 | empty | `visa list --json` | `[]` and null default *(docs silent on the `[]` output and null default)* | DeviceListingFormatterTests.FormatJson_writes_an_empty_array_and_a_null_default_when_nothing_is_configured | no | |
 | VD-list-05 | damaged config | `visa list` | error, non-zero; not `no devices` *(docs silent on the exact message)* | ListDevicesQueryHandlerTests.Handle_WhenStoreLoadFails_ReturnsListDevicesStorageFailure | no | UNTRUE |
-| VD-list-06 | session-current differs from default | `visa list` | current device distinguishable *(docs silent on how the current device is distinguished)* | — | unknown | |
+| VD-list-06 | session-current differs from default | `visa list` | current device distinguishable *(docs silent on how the current device is distinguished)* | — | yes | |
 
 Skipped: repeating `visa list` cannot change the outcome.
 
@@ -91,11 +91,11 @@ Skipped: repeating `visa list` cannot change the outcome.
 | VD-use-04 | no such device | `visa use nope` | "no device named 'nope'", session unchanged *(docs silent on the error message and session preservation)* | SetCurrentDeviceCommandHandlerTests.Handle_WithUnknownDevice_ReturnsUnknown | no | |
 | VD-use-05 | any | invalid name | invalid-name error *(docs silent on the invalid-name error text)* | SetCurrentDeviceCommandHandlerTests.Handle_WithInvalidName_ReturnsInvalidNameError | no | |
 | VD-use-06 | any | `visa use` (no name) | usage error, exit 2 | — | yes | |
-| VD-use-07 | first run, no config | `visa use psu1` | "no device named" *(docs silent on the no-device message)* | — | unknown | |
+| VD-use-07 | first run, no config | `visa use psu1` | "no device named" *(docs silent on the no-device message)* | — | no | |
 | VD-use-08 | state dir not writable | `visa use psu1 --default` | either both changed or neither; a failure message must not hide that the default was changed *(docs silent on atomicity and failure-message behavior)* | SetCurrentDeviceCommandHandlerTests.Handle_WhenSessionSaveFails_ReturnsSessionFailure (without --default) | yes | UNTRUE |
-| VD-use-09 | damaged state.json | `visa use psu1` | session error; does not silently reset bindings *(docs silent on damaged-session handling and binding preservation)* | — | unknown | DATA |
-| VD-use-10 | damaged config | `visa use psu1` | configuration error | — | unknown | |
-| VD-use-11 | two terminals | terminal A `visa use a`, terminal B `visa use b` | last write wins machine-wide (single session, glossary) *(docs silent on last-write-wins concurrency semantics)* | — | unknown | |
+| VD-use-09 | damaged session.json | `visa use psu1` | session error; does not silently reset bindings *(docs silent on damaged-session handling and binding preservation)* | — | no | DATA |
+| VD-use-10 | damaged config | `visa use psu1` | configuration error | — | no | |
+| VD-use-11 | two terminals | terminal A `visa use a`, terminal B `visa use b` | last write wins machine-wide (single session, glossary) *(docs silent on last-write-wins concurrency semantics)* | — | no | |
 
 ### visa current
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -103,8 +103,8 @@ Skipped: repeating `visa list` cannot change the outcome.
 | VD-current-01 | session current = psu1 | `visa current` | prints psu1 *(docs silent on the exact printed value)* | GetCurrentDeviceQueryHandlerTests.Handle_WhenSessionHasCurrentDevice_ReturnsIt | no | |
 | VD-current-02 | no session, default = psu1 | `visa current` | prints psu1 *(docs silent on fallback to the configured default and exact output)* | GetCurrentDeviceQueryHandlerTests.Handle_WhenSessionEmpty_FallsBackToConfigDefault | no | |
 | VD-current-03 | first run | `visa current` | "(no current device)", exit 0 *(docs silent on the message text)* | GetCurrentDeviceQueryHandlerTests.Handle_WhenNothingSet_ReturnsNullName | no | |
-| VD-current-04 | any | `visa current --json` | `{"current":"psu1"}` or `{"current":null}` *(docs silent on the JSON schema and null behavior)* | — | unknown | |
-| VD-current-05 | damaged state.json | `visa current` | error, config-error exit *(docs silent on damaged-session handling and error classification)* | GetCurrentDeviceQueryHandlerTests.Handle_WhenSessionLoadFails_ReturnsSessionFailure | no | |
+| VD-current-04 | any | `visa current --json` | `{"current":"psu1"}` or `{"current":null}` *(docs silent on the JSON schema and null behavior)* | — | no | |
+| VD-current-05 | damaged session.json | `visa current` | error, config-error exit *(docs silent on damaged-session handling and error classification)* | GetCurrentDeviceQueryHandlerTests.Handle_WhenSessionLoadFails_ReturnsSessionFailure | no | |
 | VD-current-06 | no session pointer, damaged config.toml | `visa current` | error that config is unreadable *(docs silent on the message)* | — | yes | UNTRUE |
 | VD-current-07 | session points at a removed device | `visa current` | does not report the removed device as current *(docs silent on handling a removed session-current device)* | — | yes | UNTRUE |
 
@@ -125,12 +125,12 @@ Skipped: repeating `visa list` cannot change the outcome.
 | VD-scan-12 | SOCKET instrument | `visa scan --verbose` | IDN shown per endpoint | ScanDevicesQueryHandlerTests.Handle_VerboseAttachesIdnFromSocketProbe | no | |
 | VD-scan-13 | serial ports present | `visa scan` | serial ports listed with `asrl add` hint | VisaScanCommandTests.RenderHuman_shows_a_serial_port_with_its_registration_line | no | |
 | VD-scan-14 | long sweep running | Ctrl+C | stops promptly, nothing half-registered *(docs silent on promptness and registration atomicity)* | — | unknown | DATA |
-| VD-scan-15 | any | `--add-timeout-ms -1` | usage error | — | unknown | |
+| VD-scan-15 | any | `--add-timeout-ms -1` | usage error | — | yes | |
 
 ### visa asrl / asrl list / asrl add / asrl remove
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| VD-asrl-01 | any | `visa asrl` (no subcommand) | lists list/add/remove *(docs silent on bare-command listing)* | — | unknown | |
+| VD-asrl-01 | any | `visa asrl` (no subcommand) | lists list/add/remove *(docs silent on bare-command listing)* | — | no | |
 | VD-asrl-02 | none registered | `asrl list` | prints "(no ASRL boards registered)" *(docs silent)* | VisaAsrlCommandRenderTests.An_empty_listing_says_so | no | |
 | VD-asrl-03 | boards registered, one port unplugged | `asrl list` | shows each board and port, marking an absent port "(not present)" *(docs silent)* | VisaAsrlCommandRenderTests.Each_board_shows_its_resource_and_port_and_an_absent_port_is_marked | no | |
 | VD-asrl-04 | boards registered | `asrl list --json` | `{"boards":[{board,port,present}]}` *(docs silent on the JSON fields)* | VisaAsrlCommandRenderTests.The_json_lists_board_port_and_presence_and_escapes_the_port | no | |
@@ -142,20 +142,20 @@ Skipped: repeating `visa list` cannot change the outcome.
 | VD-asrl-10 | any | `asrl add abc COM3` / missing port | parse/usage error, exit 2 | — | yes | |
 | VD-asrl-11 | board registered | `asrl remove 1` | removed | AsrlBoardCommandsTests.Removing_a_registered_board_saves_the_table_without_it | no | |
 | VD-asrl-12 | board not registered | `asrl remove 7` | reports "not registered" and exits with the device code *(docs silent on the not-registered message and error classification)* | AsrlBoardCommandsTests.Removing_an_unregistered_board_fails | no | |
-| VD-asrl-13 | damaged config | `asrl add/remove/list` | error; file not overwritten *(docs silent on the file being kept)* | — | unknown | DATA |
-| VD-asrl-14 | device `ASRL1::INSTR` registered | `asrl remove 1` | warns the device now falls back to VISA runtime *(docs silent on any warning)* | — | unknown | |
+| VD-asrl-13 | damaged config | `asrl add/remove/list` | error; file not overwritten *(docs silent on the file being kept)* | — | no | DATA |
+| VD-asrl-14 | device `ASRL1::INSTR` registered | `asrl remove 1` | warns the device now falls back to VISA runtime *(docs silent on any warning)* | — | yes | |
 
 ### visa status
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
 | VD-status-01 | psu1 online | `visa status psu1` | shows online yes, response time, and IDN *(docs silent on the online yes value)* | DefaultDeviceStatusProbeTests.ProbeAsync_returns_online_when_idn_query_succeeds | no | |
 | VD-status-02 | psu1 offline / no network | `visa status psu1` | shows online no and a failure reason, not "yes" *(docs silent on the offline value and failure reason)* | DefaultDeviceStatusProbeTests.ProbeAsync_returns_offline_with_message_when_backend_rejects_resolution | no | UNTRUE |
-| VD-status-03 | current = psu1 | `visa status` | probes psu1 | — | unknown | |
-| VD-status-04 | no current device | `visa status` | reports "no current device" and exits with a usage code *(docs silent)* | — | unknown | |
-| VD-status-05 | any | `visa status nope` | "no device named 'nope'", device-error exit *(docs silent on the exact message)* | — | unknown | |
+| VD-status-03 | current = psu1 | `visa status` | probes psu1 | — | no | |
+| VD-status-04 | no current device | `visa status` | reports "no current device" and exits with a usage code *(docs silent)* | — | no | |
+| VD-status-05 | any | `visa status nope` | "no device named 'nope'", device-error exit *(docs silent on the exact message)* | — | no | |
 | VD-status-06 | any | `visa status --json` | valid JSON with online/idn/failure *(docs silent on the fields)* | DeviceStatusFormatterTests.FormatJson_writes_an_online_device_with_its_idn_and_no_failure; DeviceStatusFormatterTests.FormatJson_writes_an_offline_device_with_its_failure_and_no_idn | no | |
-| VD-status-07 | slow device | Ctrl+C during probe | stops and exits non-zero | — | unknown | |
-| VD-status-08 | damaged config | `visa status psu1` | configuration error | — | unknown | |
+| VD-status-07 | slow device | Ctrl+C during probe | stops and exits non-zero | — | no | |
+| VD-status-08 | damaged config | `visa status psu1` | configuration error | — | no | |
 
 ### doctor
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -163,15 +163,15 @@ Skipped: repeating `visa list` cannot change the outcome.
 | VD-doctor-01 | healthy install | `doctor` | all OK, exit 0 *(docs silent on the all-OK output)* | DoctorQueryHandlerTests.Handle_AllPresent_ReportsAllOk | no | |
 | VD-doctor-02 | first run, no config | `doctor` | warning for missing config, exit 0 *(docs silent on the missing-config warning)* | DoctorQueryHandlerTests.Handle_MissingConfig_ReportsWarning | no | |
 | VD-doctor-03 | no backends registered | `doctor` | prints an ERR line and exits non-zero *(docs silent on the ERR line and exit code)* | DoctorQueryHandlerTests.Handle_NoBackends_ReportsError (handler only) | no | |
-| VD-doctor-04 | damaged config | `doctor` | ERR naming the config parse problem, non-zero *(docs silent on the `ERR` line, on naming the parse problem and on the exit code)* | — | unknown | UNTRUE |
-| VD-doctor-05 | any | `doctor --json` | valid JSON of the checks *(docs silent on the contents)* | — | unknown | |
+| VD-doctor-04 | damaged config | `doctor` | ERR naming the config parse problem, non-zero *(docs silent on the `ERR` line, on naming the parse problem and on the exit code)* | — | yes | UNTRUE |
+| VD-doctor-05 | any | `doctor --json` | valid JSON of the checks *(docs silent on the contents)* | — | no | |
 | VD-doctor-06 | any | `diagnose` | is an unknown command | DoctorCommandTests.Diagnose_is_no_longer_a_spelling_of_doctor | no | |
 
 ### driver list
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
 | VD-driver-01 | IVI store with drivers | `driver list` | shows a NAME/MODULE PATH table *(docs silent on the table rendering)* | — | unknown | |
-| VD-driver-02 | empty store | `driver list` | prints "(no IVI drivers found in the store)" *(docs silent)* | — | unknown | |
+| VD-driver-02 | empty store | `driver list` | prints "(no IVI drivers found in the store)" *(docs silent)* | — | no | |
 | VD-driver-03 | no IVI store (Linux/macOS) | `driver list` | reports no store at the path and exits 0 | — | unknown | |
 | VD-driver-04 | store damaged XML | `driver list` | error on malformed XML, config exit *(docs silent on the exit code)* | — | unknown | |
 | VD-driver-05 | any | `driver list --json` | JSON array (also when no store: `[]`) *(docs silent on the array shape and what `--json` prints with no store)* | — | unknown | |
@@ -185,10 +185,10 @@ Skipped: repeating `visa list` cannot change the outcome.
 ### completion
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| VD-completion-01 | any | `completion bash` / `zsh` / `powershell` (also `pwsh`, any case) | prints a script on stdout and exits 0 *(docs silent on `pwsh` and case-insensitive shell names)* | — | unknown | |
-| VD-completion-02 | any | `completion fish` | reports "unknown shell" and exits with a usage code *(docs silent on the unknown-shell message)* | — | unknown | |
+| VD-completion-01 | any | `completion bash` / `zsh` / `powershell` (also `pwsh`, any case) | prints a script on stdout and exits 0 *(docs silent on `pwsh` and case-insensitive shell names)* | — | no | |
+| VD-completion-02 | any | `completion fish` | reports "unknown shell" and exits with a usage code *(docs silent on the unknown-shell message)* | — | no | |
 | VD-completion-03 | any | `completion` (no shell) | reports a usage error, exit 2 | — | yes | |
-| VD-completion-04 | devices registered, script sourced | TAB after `visa use ` | offers device names | Completion tests (DeviceNameCompleter) | unknown | |
+| VD-completion-04 | devices registered, script sourced | TAB after `visa use ` | offers device names | Completion tests (DeviceNameCompleter) | no | |
 
 Skipped for completion, driver, and logical: repeating and ordering cannot change the outcome.
 
@@ -206,11 +206,11 @@ Skipped: JSON vs table (there is no output option); config dir not writable (que
 | VI-query-05 | current device set; user supplies a non-query SCPI command | `visa query "VOLT 5"` (no `?`) | rejected as not a query; nothing sent *(docs silent on whether nothing is sent)* | QueryDeviceCommandHandlerTests.Handle_InvalidScpi_ReturnsInvalidScpi | no | |
 | VI-query-06 | no device named nope | `visa query nope "*IDN?"` | "no device named 'nope'", device-error exit *(docs silent on the exact message)* | QueryDeviceCommandHandlerTests.Handle_UnknownDevice_ReturnsUnknown | no | |
 | VI-query-07 | alias with illegal characters | `visa query "bad name!" "*IDN?"` | invalid-name error, usage exit *(docs silent on the invalid-name message)* | — | no | |
-| VI-query-08 | device registered, host unreachable / no network | `visa query psu1 "*IDN?"` | transport error within the longer of the device timeout and 5 s, plus 1 s where the backend enforces the timeout itself, transport exit code | — | unknown | |
-| VI-query-09 | device accepts the connection but never answers | `visa query psu1 "*IDN?"` | returns after the device timeout and says it timed out *(docs silent on the timeout message text)* | QueryDeviceCommandHandlerTests.Handle_BackendTimeout_ReturnsTransportFailure (kind only; message says "transport failure", not timeout) | unknown | UNTRUE |
-| VI-query-10 | config file invalid TOML | `visa query psu1 "*IDN?"` | error naming the config problem; config untouched *(docs silent on whether config remains untouched)* | — | unknown | DATA |
-| VI-query-11 | two processes query the same device at once | both run `visa query` | each gets its own response, or the second is told the device is busy *(docs silent on responses and HiSLIP, VXI-11 and SOCKET behavior)* | — | unknown | UNTRUE |
-| VI-query-12 | query in flight | Ctrl+C | stops, prints "cancelled", exit 130 | — | unknown | |
+| VI-query-08 | device registered, host unreachable / no network | `visa query psu1 "*IDN?"` | transport error within the longer of the device timeout and 5 s, plus 1 s where the backend enforces the timeout itself, transport exit code | — | no | |
+| VI-query-09 | device accepts the connection but never answers | `visa query psu1 "*IDN?"` | returns after the device timeout and says it timed out *(docs silent on the timeout message text)* | QueryDeviceCommandHandlerTests.Handle_BackendTimeout_ReturnsTransportFailure (kind only; message says "transport failure", not timeout) | no | UNTRUE |
+| VI-query-10 | config file invalid TOML | `visa query psu1 "*IDN?"` | error naming the config problem; config untouched *(docs silent on whether config remains untouched)* | — | no | DATA |
+| VI-query-11 | two processes query the same device at once | both run `visa query` | each gets its own response, or the second is told the device is busy *(docs silent on responses and HiSLIP, VXI-11 and SOCKET behavior)* | — | no | UNTRUE |
+| VI-query-12 | query in flight | Ctrl+C | stops, prints "cancelled", exit 130 | — | yes | |
 
 ### visa write
 Skipped: JSON vs table (there is no output option); config dir not writable.
@@ -223,8 +223,8 @@ Skipped: JSON vs table (there is no output option); config dir not writable.
 | VI-write-04 | any | `visa write` (no args) | usage error, exit 2 | — | yes | |
 | VI-write-05 | current device set; user meant to address psu1 but forgot the SCPI | `visa write psu1` | `psu1` is sent as a SCPI command to the current device | — | no | |
 | VI-write-06 | unknown alias | `visa write nope "VOLT 5"` | "no device named 'nope'", nothing sent *(docs silent on the exact message and nothing sent)* | — | no | |
-| VI-write-07 | device unreachable / never answers | `visa write psu1 "VOLT 5"` | transport error, non-zero exit; never reports success | — | unknown | UNTRUE |
-| VI-write-08 | damaged config | `visa write psu1 "VOLT 5"` | config error, config untouched *(docs silent on whether config remains untouched)* | — | unknown | DATA |
+| VI-write-07 | device unreachable / never answers | `visa write psu1 "VOLT 5"` | transport error, non-zero exit; never reports success | — | yes | UNTRUE |
+| VI-write-08 | damaged config | `visa write psu1 "VOLT 5"` | config error, config untouched *(docs silent on whether config remains untouched)* | — | no | DATA |
 | VI-write-09 | write in flight | Ctrl+C | stops, "cancelled", exit 130 | — | unknown | |
 
 ### visa read
@@ -235,11 +235,11 @@ Skipped: JSON vs table (there is no output option); config dir not writable.
 | VI-read-01 | a response pending on current device | `visa read` | response printed, exit 0 | — | no | |
 | VI-read-02 | response pending on psu1 | `visa read psu1` | response printed, exit 0 | — | no | |
 | VI-read-03 | no current device | `visa read` | error saying no current device and how to pick one *(docs silent on the no-current-device error and selection instructions)* | — | no | |
-| VI-read-04 | nothing pending (device never answers) | `visa read psu1` | returns after the device timeout saying nothing was read / timed out *(docs silent on the no-response message text)* | — | unknown | UNTRUE |
+| VI-read-04 | nothing pending (device never answers) | `visa read psu1` | returns after the device timeout saying nothing was read / timed out *(docs silent on the no-response message text)* | — | no | UNTRUE |
 | VI-read-05 | unknown alias | `visa read nope` | "no device named 'nope'" *(docs silent on the exact message)* | — | no | |
-| VI-read-06 | read repeated after the response was consumed | `visa read` twice | second read times out rather than repeating the old response *(docs silent on not repeating the old response)* | — | unknown | UNTRUE |
-| VI-read-07 | damaged config | `visa read` | config error | — | unknown | |
-| VI-read-08 | read in flight | Ctrl+C | stops, "cancelled" | — | unknown | |
+| VI-read-06 | read repeated after the response was consumed | `visa read` twice | second read times out rather than repeating the old response *(docs silent on not repeating the old response)* | — | no | UNTRUE |
+| VI-read-07 | damaged config | `visa read` | config error | — | no | |
+| VI-read-08 | read in flight | Ctrl+C | stops, "cancelled" | — | yes | |
 
 ### visa script
 Skipped: JSON vs table (there is no output option).
@@ -250,16 +250,16 @@ Skipped: JSON vs table (there is no output option).
 | VI-script-02 | valid script with psu1 registered | `visa script run.scpi --device psu1` | runs against psu1 | — | no | |
 | VI-script-03 | script file is absent | `visa script missing.scpi` | prints `script file not found`, exits with a usage error, and sends nothing *(docs silent)* | — | no | |
 | VI-script-04 | the path is a directory | `visa script somedir` | reports that the path is not a readable file *(docs silent)* | — | yes | UNTRUE |
-| VI-script-05 | the file exists but cannot be read because of permissions or locking | `visa script locked.scpi` | prints a `cannot read` error and exits with a usage error like `visa lint` *(docs silent)* | — | unknown | |
-| VI-script-06 | the script file is empty | `visa script empty.scpi` | sends nothing and exits 0 *(docs silent)* | — | unknown | |
+| VI-script-05 | the file exists but cannot be read because of permissions or locking | `visa script locked.scpi` | prints a `cannot read` error and exits with a usage error like `visa lint` *(docs silent)* | — | yes | |
+| VI-script-06 | the script file is empty | `visa script empty.scpi` | sends nothing and exits 0 *(docs silent)* | — | no | |
 | VI-script-07 | script with an invalid `!` directive | `visa script bad.scpi` | parse error naming the line; nothing sent *(docs silent on naming the line)* | ScpiScriptTests.Parse_rejects_invalid_bang_directive_at_its_line (parser only) | no | |
 | VI-script-08 | `!assert` fails mid-script | `visa script` | stops at that line, names pattern, line and actual, non-zero exit *(docs silent on the failure details)* | — | no | |
 | VI-script-09 | `!values` fails | `visa script` | names slot and response, non-zero exit | ScriptValuesTests.A_response_outside_the_pattern_fails_naming_the_slot_and_the_response | no | |
 | VI-script-10 | device stops answering at line N | `visa script` | stops and names line N, transport exit; earlier lines were sent *(docs silent on naming the line)* | — | no | |
 | VI-script-11 | there is no current device and no `--device` option | `visa script run.scpi` | reports an error suggesting `visa use` or `--device` *(docs silent on the missing-device error and suggested alternatives)* | — | no | |
-| VI-script-12 | script running (e.g. in `!sleep`) | Ctrl+C | stops at once, prints "cancelled", cancelled exit, device session closed | — | unknown | |
+| VI-script-12 | script running (e.g. in `!sleep`) | Ctrl+C | stops at once, prints "cancelled", cancelled exit, device session closed | — | yes | |
 | VI-script-13 | no args | `visa script` | usage error, exit 2 | — | yes | |
-| VI-script-14 | damaged config | `visa script run.scpi` | config error, nothing sent *(docs silent on nothing being sent)* | — | unknown | |
+| VI-script-14 | damaged config | `visa script run.scpi` | config error, nothing sent *(docs silent on nothing being sent)* | — | no | |
 
 ### visa monitor
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -273,11 +273,11 @@ Skipped: JSON vs table (there is no output option).
 | VI-monitor-07 | the current device answers | `--json` | prints one JSON object per sample on stdout | — | no | |
 | VI-monitor-08 | the current device answers | `visa monitor "VOLT 5"` with no `?` | reports an invalid-query error and sends nothing *(docs silent on the error message and whether anything is sent)* | — | no | |
 | VI-monitor-09 | running, waiting between samples | Ctrl+C | stops, samples already printed remain, exit 0 *(docs silent on the printed samples remaining)* | — | no | |
-| VI-monitor-10 | running, query in flight | Ctrl+C | stops as cancelled, not reported as a transport failure | — | unknown | UNTRUE |
-| VI-monitor-11 | device stops answering mid-run | — | error names the timeout, transport exit, prior samples kept *(docs silent on the timeout text and earlier samples)* | — | unknown | |
+| VI-monitor-10 | running, query in flight | Ctrl+C | stops as cancelled, not reported as a transport failure | — | yes | UNTRUE |
+| VI-monitor-11 | device stops answering mid-run | — | error names the timeout, transport exit, prior samples kept *(docs silent on the timeout text and earlier samples)* | — | no | |
 | VI-monitor-12 | there is no current device | `visa monitor "*IDN?"` | reports an error suggesting `visa use` or `--device` *(docs silent on the missing-device error and suggested alternatives)* | — | no | |
 | VI-monitor-13 | the named device is unknown | `--device nope` | prints `no device named 'nope'` *(docs silent on the unknown-device message)* | — | no | |
-| VI-monitor-14 | damaged config | `visa monitor` | config error | — | unknown | |
+| VI-monitor-14 | damaged config | `visa monitor` | config error | — | no | |
 | VI-monitor-15 | no args | `visa monitor` | usage error, exit 2 | — | yes | |
 
 ### visa watch
@@ -289,13 +289,13 @@ Skipped: JSON vs table (there is no output option).
 | VI-watch-04 | a named subset of devices is requested | `visa watch psu1` | watches only psu1 | WatchDevicesCommandHandlerTests.HandleAsync_explicit_names_only_probe_subset | no | |
 | VI-watch-05 | any device set | `-i 0` | reports that the interval must be positive *(docs silent on the positive-interval validation)* | WatchDevicesCommandHandlerTests.HandleAsync_invalid_interval_is_rejected | no | |
 | VI-watch-06 | any device set | `-n 3` | emits exactly 3 ticks | WatchDevicesCommandHandlerTests.HandleAsync_emits_one_tick_per_iteration_up_to_MaxIterations | no | |
-| VI-watch-07 | any device set | `-n 0` / negative | emits no ticks or reports a usage error *(docs silent on whether non-positive `-n` values are accepted or rejected)* | — | unknown | |
+| VI-watch-07 | any device set | `-n 0` / negative | emits no ticks or reports a usage error *(docs silent on whether non-positive `-n` values are accepted or rejected)* | — | no | |
 | VI-watch-08 | any device set | `--json --plain` | reports a mutually exclusive usage error *(docs silent on the mutual-exclusion validation and usage error)* | — | no | |
 | VI-watch-09 | any device set | `--json` | prints one NDJSON object per tick | — | no | |
 | VI-watch-10 | any device set | `--plain` | prints ANSI-free snapshots | — | no | |
-| VI-watch-11 | one device is unreachable or never answers | `visa watch` | shows that row as down or timed out while the other rows keep updating *(docs silent on the down/timeout display and continued updates)* | — | unknown | UNTRUE |
+| VI-watch-11 | one device is unreachable or never answers | `visa watch` | shows that row as down or timed out while the other rows keep updating *(docs silent on the down/timeout display and continued updates)* | — | no | UNTRUE |
 | VI-watch-12 | running | Ctrl+C | stops, terminal restored, exit 0 *(docs silent on terminal restored)* | WatchDevicesCommandHandlerTests.HandleAsync_returns_success_on_cancellation_without_throwing (handler only) | no | |
-| VI-watch-13 | damaged config | `visa watch` | config error | — | unknown | |
+| VI-watch-13 | damaged config | `visa watch` | config error | — | no | |
 
 ### visa lint
 Skipped: device, network, and config states (lint touches no device and no config).
@@ -305,7 +305,7 @@ Skipped: device, network, and config states (lint touches no device and no confi
 | VI-lint-01 | clean script | `visa lint ok.scpi` | `"<path>: no findings"`, exit 0 | VisaLintCommandRenderTests.RenderPlain_emits_no_findings_line_for_empty_input (render only) | no | |
 | VI-lint-02 | script with unknown root | `visa lint x.scpi` | warning with path:line, exit 0 *(docs silent on the warning format)* | DefaultScriptLinterTests.LintAsync_flags_unknown_root_with_warning; VisaLintCommandRenderTests.RenderPlain_includes_path_line_severity_message_and_snippet | no | |
 | VI-lint-03 | as above | `--json` | JSON array on stdout | VisaLintCommandRenderTests.RenderJson_emits_a_parseable_array_with_normalised_keys | no | |
-| VI-lint-04 | clean script | `--json` | `[]` *(docs silent on the exact empty JSON value)* | — | unknown | |
+| VI-lint-04 | clean script | `--json` | `[]` *(docs silent on the exact empty JSON value)* | — | no | |
 | VI-lint-05 | file absent | `visa lint missing.scpi` | "cannot read" error, usage exit *(docs silent on the cannot-read message)* | — | no | |
 | VI-lint-06 | file unreadable | `visa lint locked.scpi` | "cannot read" error, usage exit *(docs silent on the cannot-read message)* | — | no | |
 | VI-lint-07 | empty file | `visa lint empty.scpi` | no findings, exit 0 | DefaultScriptLinterTests.LintAsync_returns_no_findings_for_empty_script | no | |
@@ -378,8 +378,8 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-sact-06 | `--for "bad!"` | `activate` | invalid device name, usage exit | — | no | |
 | MK-sact-07 | psu1 already bound to `other` | `activate demo --for psu1` | binding replaced by demo *(docs silent on replacement behavior)* | — | no | |
 | MK-sact-08 | gateway serving psu1 | `activate demo --for psu1` | next request on open connection answers from demo | SessionScenarioBindingRefresherTests.ChangedBinding_ReActivatesToNewScenario | no | |
-| MK-sact-09 | session file damaged JSON | `activate demo --for psu1` | `scenario / session storage failed`, non-zero, session file not overwritten *(docs silent on the message and the file being kept)* | — | unknown | DATA |
-| MK-sact-10 | older session with legacy `active_scenario` | `activate demo` | legacy promoted, new binding added | — | unknown | |
+| MK-sact-09 | session file damaged JSON | `activate demo --for psu1` | `scenario / session storage failed`, non-zero, session file not overwritten *(docs silent on the message and the file being kept)* | — | no | DATA |
+| MK-sact-10 | older session with legacy `active_scenario` | `activate demo` | legacy promoted, new binding added | — | no | |
 | MK-sact-11 | `demo` file damaged | `activate demo --for psu1` | refused because the scenario cannot load *(docs silent)* | — | yes | UNTRUE |
 
 ### mock scenario deactivate
@@ -412,12 +412,12 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-srec-06 | `--device ghost` | `record` | `no device named 'ghost'` *(docs silent on the error message)* | — | no | |
 | MK-srec-07 | psu1 has an active scenario binding (playback) | record into demo on psu1 | refused: recording and playback are mutually exclusive | — | yes | UNTRUE |
 | MK-srec-08 | `demo` does not exist | `record` | scenario created and filled *(docs silent on scenario creation and filling)* | — | no | |
-| MK-srec-09 | `demo` already has rules | `record demo` again | rules are appended, not replaced; the user is told so *(docs silent on telling the user)* | — | unknown | DATA |
-| MK-srec-10 | long script | Ctrl+C mid-run | scenario left as before, or the partial count reported *(docs silent on rollback versus partial-count behavior)* | — | unknown | DATA, UNTRUE |
-| MK-srec-11 | transport fails on 3rd directive | `record` | transport error; rules already recorded are reported or rolled back *(docs silent on failure handling and rollback/reporting)* | — | unknown | UNTRUE |
+| MK-srec-09 | `demo` already has rules | `record demo` again | rules are appended, not replaced; the user is told so *(docs silent on telling the user)* | — | yes | DATA |
+| MK-srec-10 | long script | Ctrl+C mid-run | scenario left as before, or the partial count reported *(docs silent on rollback versus partial-count behavior)* | — | yes | DATA, UNTRUE |
+| MK-srec-11 | transport fails on 3rd directive | `record` | transport error; rules already recorded are reported or rolled back *(docs silent on failure handling and rollback/reporting)* | — | yes | UNTRUE |
 | MK-srec-12 | success | `record` | message counts rules, not `scene(s)` *(docs silent on the success message and whether it counts rules or scenes)* | — | yes | UNTRUE |
 | MK-srec-13 | `demo` file damaged | `record` | storage failure, damaged file not overwritten *(docs silent on the storage error and file preservation)* | — | no | DATA |
-| MK-srec-14 | two `record` into same scenario at once | `record` ×2 | unsupported; user expects refusal, not lost rules *(docs silent on concurrency refusal and lost-rule behavior)* | — | unknown | DATA |
+| MK-srec-14 | two `record` into same scenario at once | `record` ×2 | unsupported; user expects refusal, not lost rules *(docs silent on concurrency refusal and lost-rule behavior)* | — | yes | DATA |
 
 ### mock scenario import
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -431,7 +431,7 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-simp-07 | `demo` already exists | import without `--force` | the import is refused, the existing scenario is untouched, and the message says to use `--force` *(docs silent on the message text)* | — | no | DATA |
 | MK-simp-08 | `demo` already exists | import with `--force` | the existing scenario is replaced | — | no | |
 | MK-simp-09 | `demo` exists and is bound and served | import `--force` | the stored scenario is replaced; the binding is unchanged, so the serving gateway continues answering from the old content | — | no | |
-| MK-simp-10 | the capture contains malformed lines | import | malformed lines are reported or the import is refused *(docs silent)* | — | unknown | UNTRUE |
+| MK-simp-10 | the capture contains malformed lines | import | malformed lines are reported or the import is refused *(docs silent)* | — | no | UNTRUE |
 | MK-simp-11 | the capture contains only failed events or `Open`/`Close` events | import | `no replayable Write/Query events` *(docs silent on the message text)* | — (TrafficScenarioConverterTests.Convert_skips_failed_events covers only the skipping) | no | |
 | MK-simp-12 | no `--name` is supplied | import | a parse error says the option is required, exit 2 *(docs silent on the error message)* | — | yes | |
 
@@ -465,9 +465,9 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-radd-06 | the `--srq` value is `0x60` or `96` | rule add with `--srq 0x60` or `96` | the value is stored | MockRuleCommandSrqTests.Srq_option_accepts_decimal_and_hex | no | |
 | MK-radd-07 | the `--srq` value is `300` | rule add with `--srq 300` | the value is refused and nothing is written *(docs silent on nothing being written)* | MockRuleCommandSrqTests.Srq_out_of_range_is_refused_and_nothing_is_written | no | |
 | MK-radd-08 | scene `ghost` is absent | rule add with `--transition-to ghost` | the add is refused because the target scene must exist | — | yes | UNTRUE |
-| MK-radd-09 | `--fail bogus` is supplied | rule add with `--fail bogus` | the value is refused because only `transport_timeout` and `transport_disconnected` are allowed | — | unknown | UNTRUE |
+| MK-radd-09 | `--fail bogus` is supplied | rule add with `--fail bogus` | the value is refused because only `transport_timeout` and `transport_disconnected` are allowed | — | yes | UNTRUE |
 | MK-radd-10 | the scenario is absent | rule add | scenario not found *(docs silent)* | — | no | |
-| MK-radd-11 | the same `--match` is added twice | rule add twice | the second rule is added, with a warning that it shadows or duplicates the first *(docs silent)* | — | unknown | |
+| MK-radd-11 | the same `--match` is added twice | rule add twice | the second rule is added, with a warning that it shadows or duplicates the first *(docs silent)* | — | yes | |
 | MK-radd-12 | the scenario file is damaged | rule add | a storage failure occurs and the file is not overwritten *(docs silent)* | — | no | DATA |
 
 ### mock rule remove
@@ -487,9 +487,9 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-recv-03 | no matching write | `received psu1` | nothing, non-zero *(docs silent on printing nothing)* | MockReceivedWritesCommandRenderTests.Empty_writes_nothing_and_returns_nonzero | no | |
 | MK-recv-04 | | `--count` at 0 | prints 0, exit 0 | MockReceivedWritesCommandRenderTests.Count_prints_the_number_and_succeeds_even_at_zero | no | |
 | MK-recv-05 | | `--match :VOLT` / `--exact ":VOLT 24.000"` | substring / exact filter | MockReceivedWritesQueryHandlerTests.Exact_filter_matches_only_the_full_scpi | no | |
-| MK-recv-06 | | `--match` and `--exact` together | refused | — | unknown | |
+| MK-recv-06 | | `--match` and `--exact` together | refused | — | no | |
 | MK-recv-07 | | `--json` (default/all/empty/count) | parseable array / count object *(docs silent on the count object)* | MockReceivedWritesCommandRenderTests.Json_all_emits_a_parseable_array | no | |
-| MK-recv-08 | no IVICLI_CAPTURE, no `--capture` | received | error saying no capture configured *(docs silent on the error message)* | — | unknown | |
+| MK-recv-08 | no IVICLI_CAPTURE, no `--capture` | received | error saying no capture configured *(docs silent on the error message)* | — | no | |
 | MK-recv-09 | capture unreadable | received | io failure *(docs silent)* | MockReceivedWritesQueryHandlerTests.Unreadable_capture_surfaces_an_io_failure | no | |
 | MK-recv-10 | invalid alias | received | refused | MockReceivedWritesQueryHandlerTests.Invalid_device_alias_is_rejected | no | |
 | MK-recv-11 | writes for other devices | received psu1 | not reported | MockReceivedWritesCaptureRoundTripTests.Writes_for_other_devices_are_not_reported | no | |
@@ -508,8 +508,8 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-serve-09 | server already running | serve again | refused, record kept (§6) | ServeMockCommandHandlerTests.A_server_whose_recorded_process_runs_is_refused_and_its_record_kept | no | UNTRUE |
 | MK-serve-10 | stopped earlier | serve again | reuses all entries, changes nothing | ServeMockCommandHandlerTests.A_second_run_reuses_every_entry_and_changes_nothing | no | |
 | MK-serve-11 | after `deactivate` | serve again | binds again (ADR 0056 Consequences) | ServeMockCommandHandlerTests.An_unbound_mock_device_is_bound_again | no | |
-| MK-serve-12 | running | Ctrl+C | server stops, entries kept for `unserve`/rerun, exit 0 *(docs silent on entries kept and exit code)* | StartServerLifecycleAuditTests.Cancelled_run_emits_start_then_stop (audit only) | unknown | |
-| MK-serve-13 | port already in use | serve | bind error, no stale "running" record *(docs silent on the error text)* | — | unknown | UNTRUE |
+| MK-serve-12 | running | Ctrl+C | server stops, entries kept for `unserve`/rerun, exit 0 *(docs silent on entries kept and exit code)* | StartServerLifecycleAuditTests.Cancelled_run_emits_start_then_stop (audit only) | no | |
+| MK-serve-13 | port already in use | serve | bind error, no stale "running" record *(docs silent on the error text)* | — | no | UNTRUE |
 | MK-serve-14 | `--alias ivi-management-api` | serve | refused | ServeMockCommandHandlerTests.The_management_api_name_is_refused | no | |
 | MK-serve-15 | session save fails | serve | error; entries remain registered (as pinned) *(docs silent)* | ServeMockCommandHandlerTests.A_failed_session_save_leaves_the_entries_registered | no | |
 
@@ -530,10 +530,10 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 ### server list
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| SV-list-01 | no config file (first run) | `server list` | says no servers are configured, exit 0 *(docs silent on the no-servers message)* | — | unknown | |
-| SV-list-02 | two servers configured | `server list` | one line per server with name, type, bind:port *(docs silent on the listing format)* | — | unknown | |
-| SV-list-03 | config.toml is invalid TOML | `server list` | error naming the config as unreadable, non-zero exit; file untouched *(docs silent on the unreadable-config message and file remaining untouched)* | — | unknown | DATA |
-| SV-list-04 | config from an older version (no servers table) | `server list` | treated as no servers, exit 0 *(docs silent on handling a missing servers table)* | — | unknown | |
+| SV-list-01 | no config file (first run) | `server list` | says no servers are configured, exit 0 *(docs silent on the no-servers message)* | — | no | |
+| SV-list-02 | two servers configured | `server list` | one line per server with name, type, bind:port *(docs silent on the listing format)* | — | no | |
+| SV-list-03 | config.toml is invalid TOML | `server list` | error naming the config as unreadable, non-zero exit; file untouched *(docs silent on the unreadable-config message and file remaining untouched)* | — | no | DATA |
+| SV-list-04 | config from an older version (no servers table) | `server list` | treated as no servers, exit 0 *(docs silent on handling a missing servers table)* | — | no | |
 
 Skipped: extra arguments/flags (the parser rejects them); JSON output (there is no `--json` on this command).
 
@@ -545,25 +545,25 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | SV-add-03 | no configuration exists | `server add gw --type vxi11` without `--port` | error asking for `--port` *(docs silent on the error)* | — | yes | |
 | SV-add-04 | no configuration | `server add gw --type local` (no --port) | saved; port irrelevant for local *(docs silent on local port behavior and persistence)* | — | yes | |
 | SV-add-05 | any configuration | `server add gw` (no --type) | usage error: --type required, exit 2 *(docs silent on the usage-error message)* | — | yes | |
-| SV-add-06 | any configuration | `server add gw --type ftp` | error "unknown server type", nothing written *(docs silent on the error message and write behavior)* | — | unknown | |
+| SV-add-06 | any configuration | `server add gw --type ftp` | error "unknown server type", nothing written *(docs silent on the error message and write behavior)* | — | no | |
 | SV-add-07 | any configuration | `server add gw --type socket --port 70000` / `--port 0` / `--port abc` | error invalid port, nothing written, exit 2 *(docs silent on the error text and nothing being written)* | — | yes | UNTRUE |
-| SV-add-08 | any configuration | `server add gw --type socket --bind not-an-ip` | error invalid bind, nothing written *(docs silent on invalid-bind handling and write behavior)* | — | unknown | |
-| SV-add-09 | any configuration | `server add "bad name!" --type socket` | error invalid server name *(docs silent on the error text)* | — | unknown | |
-| SV-add-10 | gw exists | `server add gw --type socket` again | error "already exists", existing entry unchanged *(docs silent)* | — | unknown | DATA |
-| SV-add-11 | gw1 on 127.0.0.1:5025 exists | `server add gw2 --type socket` (same port) | warning or refusal that the port collides *(docs silent on port-collision handling)* | — | unknown | |
-| SV-add-12 | configuration directory is not writable | `server add gw --type socket` | error config storage failed, non-zero; no "added" message *(docs silent on storage-error behavior and success-message suppression)* | — | unknown | UNTRUE |
-| SV-add-13 | configuration is invalid TOML | `server add ...` | error; damaged file not overwritten *(docs silent on invalid-configuration handling and file preservation)* | — | unknown | DATA |
+| SV-add-08 | any configuration | `server add gw --type socket --bind not-an-ip` | error invalid bind, nothing written *(docs silent on invalid-bind handling and write behavior)* | — | yes | |
+| SV-add-09 | any configuration | `server add "bad name!" --type socket` | error invalid server name *(docs silent on the error text)* | — | no | |
+| SV-add-10 | gw exists | `server add gw --type socket` again | error "already exists", existing entry unchanged *(docs silent)* | — | no | DATA |
+| SV-add-11 | gw1 on 127.0.0.1:5025 exists | `server add gw2 --type socket` (same port) | warning or refusal that the port collides *(docs silent on port-collision handling)* | — | yes | |
+| SV-add-12 | configuration directory is not writable | `server add gw --type socket` | error config storage failed, non-zero; no "added" message *(docs silent on storage-error behavior and success-message suppression)* | — | no | UNTRUE |
+| SV-add-13 | configuration is invalid TOML | `server add ...` | error; damaged file not overwritten *(docs silent on invalid-configuration handling and file preservation)* | — | no | DATA |
 | SV-add-14 | any configuration | `server add` (no args) | usage error naming missing name/--type, exit 2 *(docs silent on the usage-error message)* | — | yes | |
 
 ### server remove
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| SV-remove-01 | gw exists with no routes | `server remove gw` | removed; "removed server gw" *(docs silent on the success message)* | ConfigMutatedWiringTests (audit only) | unknown | |
-| SV-remove-02 | gw has routes | `server remove gw` | server and its routes removed | — | unknown | DATA |
+| SV-remove-01 | gw exists with no routes | `server remove gw` | removed; "removed server gw" *(docs silent on the success message)* | ConfigMutatedWiringTests (audit only) | no | |
+| SV-remove-02 | gw has routes | `server remove gw` | server and its routes removed | — | no | DATA |
 | SV-remove-03 | gw is running (`server start gw` in another terminal) | `server remove gw` | refused or warned "server is running; stop it first" *(docs silent on running-server handling)* | — | yes | UNTRUE |
-| SV-remove-04 | no gw | `server remove gw` | error "no such server", non-zero *(docs silent on the missing-server message)* | — | unknown | |
-| SV-remove-05 | gw was already removed | `server remove gw` again | error "no such server" *(docs silent on the missing-server message)* | — | unknown | |
-| SV-remove-06 | configuration is not writable or invalid | `server remove gw` | error; no "removed" message; file untouched *(docs silent on removal-error behavior and file preservation)* | — | unknown | UNTRUE |
+| SV-remove-04 | no gw | `server remove gw` | error "no such server", non-zero *(docs silent on the missing-server message)* | — | no | |
+| SV-remove-05 | gw was already removed | `server remove gw` again | error "no such server" *(docs silent on the missing-server message)* | — | no | |
+| SV-remove-06 | configuration is not writable or invalid | `server remove gw` | error; no "removed" message; file untouched *(docs silent on removal-error behavior and file preservation)* | — | no | UNTRUE |
 | SV-remove-07 | any configuration | `server remove` (no args) | usage error, exit 2 | — | yes | |
 
 ### server route list
@@ -571,7 +571,7 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 |---|---|---|---|---|---|---|
 | SV-rlist-01 | no routes | `server route list` | says none *(docs silent on the empty-listing message)* | ServerRouteCommandRenderTests.An_empty_listing_says_so | no | |
 | SV-rlist-02 | routes exist (usbtmc and cdc-acm) | `server route list` | server, endpoint, device, and profile where not default *(docs silent on the server and profile)* | ServerRouteCommandRenderTests.A_mixed_listing_marks_only_the_route_that_chose | no | |
-| SV-rlist-03 | configuration is invalid | `server route list` | error, non-zero *(docs silent on invalid-configuration handling)* | — | unknown | |
+| SV-rlist-03 | configuration is invalid | `server route list` | error, non-zero *(docs silent on invalid-configuration handling)* | — | no | |
 
 ### server route add
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -579,42 +579,42 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | SV-radd-01 | server gw and device dmm exist | `server route add gw hislip0 dmm` | route saved with profile usbtmc | ServerRouteCommandProfileTests.Adding_a_route_without_the_option_exports_the_instrument_profile | no | |
 | SV-radd-02 | a usbip server exists | `server route add gw 1-1 dmm --profile cdc-acm` | route saved with `cdc-acm` | ServerRouteCommandProfileTests.Adding_a_route_with_the_serial_profile_records_it | no | |
 | SV-radd-03 | a usbip server exists | `server route add gw 1-1 dmm --profile foo` | refused, nothing written *(docs silent on nothing being written)* | ServerRouteCommandProfileTests.An_unknown_profile_is_refused_and_nothing_is_written | no | |
-| SV-radd-04 | server gw does not exist | `server route add gw hislip0 dmm` | error server missing, nothing written *(docs silent on missing-server handling and write behavior)* | — | unknown | |
-| SV-radd-05 | device dmm does not exist | `server route add gw hislip0 dmm` | error device missing, nothing written *(docs silent on missing-device handling and write behavior)* | — | unknown | |
-| SV-radd-06 | route gw/hislip0 exists | add the same endpoint again | error duplicate; existing route unchanged *(docs silent on duplicate-route handling)* | — | unknown | DATA |
-| SV-radd-07 | any configuration | malformed endpoint / device name | error naming the bad argument *(docs silent on malformed-argument handling and error text)* | — | unknown | |
-| SV-radd-08 | gw is running | `server route add ...` | told the running server does not pick it up until restart *(docs silent on running-server route refresh behavior)* | — | unknown | UNTRUE |
+| SV-radd-04 | server gw does not exist | `server route add gw hislip0 dmm` | error server missing, nothing written *(docs silent on missing-server handling and write behavior)* | — | no | |
+| SV-radd-05 | device dmm does not exist | `server route add gw hislip0 dmm` | error device missing, nothing written *(docs silent on missing-device handling and write behavior)* | — | no | |
+| SV-radd-06 | route gw/hislip0 exists | add the same endpoint again | error duplicate; existing route unchanged *(docs silent on duplicate-route handling)* | — | no | DATA |
+| SV-radd-07 | any configuration | malformed endpoint / device name | error naming the bad argument *(docs silent on malformed-argument handling and error text)* | — | no | |
+| SV-radd-08 | gw is running | `server route add ...` | told the running server does not pick it up until restart *(docs silent on running-server route refresh behavior)* | — | yes | UNTRUE |
 | SV-radd-09 | any configuration | fewer than 3 args | usage error, exit 2 | — | yes | |
 
 ### server route remove
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| SV-rrm-01 | route gw/hislip0 exists | `server route remove gw hislip0` | removed | ConfigMutatedWiringTests (audit only) | unknown | |
-| SV-rrm-02 | no such route | `server route remove gw hislip0` | error not found, non-zero *(docs silent on not-found handling)* | — | unknown | |
-| SV-rrm-03 | route `gw` / `hislip0` exists | `server route remove gw "<malformed endpoint>"` | error invalid endpoint *(docs silent on the invalid-endpoint error)* | — | unknown | |
-| SV-rrm-04 | configuration is not writable | `server route remove gw hislip0` | error; no success message *(docs silent on write-error handling and success-message suppression)* | — | unknown | UNTRUE |
+| SV-rrm-01 | route gw/hislip0 exists | `server route remove gw hislip0` | removed | ConfigMutatedWiringTests (audit only) | no | |
+| SV-rrm-02 | no such route | `server route remove gw hislip0` | error not found, non-zero *(docs silent on not-found handling)* | — | no | |
+| SV-rrm-03 | route `gw` / `hislip0` exists | `server route remove gw "<malformed endpoint>"` | error invalid endpoint *(docs silent on the invalid-endpoint error)* | — | no | |
+| SV-rrm-04 | configuration is not writable | `server route remove gw hislip0` | error; no success message *(docs silent on write-error handling and success-message suppression)* | — | no | UNTRUE |
 
 ### server start
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| SV-start-01 | gw configured on 127.0.0.1, port free | `server start gw` | listens in foreground; `status` shows running pid *(docs silent on the running-pid status format)* | — | unknown | |
-| SV-start-02 | gw running | Ctrl+C | stops, PID file removed, exit 0; audit start→stop *(docs silent on PID file removal and exit code)* | StartServerLifecycleAuditTests.Cancelled_run_emits_start_then_stop (audit only) | unknown | |
-| SV-start-03 | port already in use by another program | `server start gw` | error "port in use" naming the port, non-zero, no PID file left *(docs silent on the port-naming error message)* | StartServerLifecycleAuditTests.Failed_run_emits_start_then_crashed (audit only) | unknown | |
+| SV-start-01 | gw configured on 127.0.0.1, port free | `server start gw` | listens in foreground; `status` shows running pid *(docs silent on the running-pid status format)* | — | no | |
+| SV-start-02 | gw running | Ctrl+C | stops, PID file removed, exit 0; audit start→stop *(docs silent on PID file removal and exit code)* | StartServerLifecycleAuditTests.Cancelled_run_emits_start_then_stop (audit only) | no | |
+| SV-start-03 | port already in use by another program | `server start gw` | error "port in use" naming the port, non-zero, no PID file left *(docs silent on the port-naming error message)* | StartServerLifecycleAuditTests.Failed_run_emits_start_then_crashed (audit only) | no | |
 | SV-start-04 | gw already running in another terminal | `server start gw` again | refused "already running (pid N)"; first instance and its PID file kept *(docs silent)* | — | yes | UNTRUE |
-| SV-start-05 | no gw | `server start gw` | error "no such server" *(docs silent)* | — | unknown | |
-| SV-start-06 | any | `server start "bad!"` | error invalid name *(docs silent on the invalid-name message)* | — | unknown | |
-| SV-start-07 | stale PID file from crash | `server start gw` | starts, replaces stale PID file | — | unknown | |
-| SV-start-08 | config invalid | `server start gw` | config error, non-zero | — | unknown | |
-| SV-start-09 | gw has no routes | `server start gw` | starts, or warns nothing is routed *(docs silent on whether it warns about no routes)* | — | unknown | |
+| SV-start-05 | no gw | `server start gw` | error "no such server" *(docs silent)* | — | no | |
+| SV-start-06 | any | `server start "bad!"` | error invalid name *(docs silent on the invalid-name message)* | — | no | |
+| SV-start-07 | stale PID file from crash | `server start gw` | starts, replaces stale PID file | — | no | |
+| SV-start-08 | config invalid | `server start gw` | config error, non-zero | — | no | |
+| SV-start-09 | gw has no routes | `server start gw` | starts, or warns nothing is routed *(docs silent on whether it warns about no routes)* | — | no | |
 | SV-start-10 | any | `server start` (no args) | usage error, exit 2 | — | yes | |
 
 ### server stop
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| SV-stop-01 | gw running | `server stop gw` | process ends, "stopped server gw (pid N)", status then stopped *(docs silent on the confirmation message and stopped status)* | StopServerCommandHandlerTests.HandleAsync_returns_entry_when_server_running (handler only) | unknown | |
+| SV-stop-01 | gw running | `server stop gw` | process ends, "stopped server gw (pid N)", status then stopped *(docs silent on the confirmation message and stopped status)* | StopServerCommandHandlerTests.HandleAsync_returns_entry_when_server_running (handler only) | no | |
 | SV-stop-02 | gw not running, no PID file | `server stop gw` | error "not running", non-zero *(docs silent on the not-running error message)* | StopServerCommandHandlerTests.HandleAsync_fails_with_NotRunning_when_no_pid_file | no | |
 | SV-stop-03 | no gw in config | `server stop gw` | error "no such server" *(docs silent)* | StopServerCommandHandlerTests.HandleAsync_fails_with_Unknown_when_server_absent_from_config | no | |
-| SV-stop-04 | stale PID file after crash, PID dead | `server stop gw` | stale file cleared; told it was not running *(docs silent)* | — | unknown | |
+| SV-stop-04 | stale PID file after crash, PID dead | `server stop gw` | stale file cleared; told it was not running *(docs silent)* | — | no | |
 | SV-stop-05 | stale PID file after crash, PID reused by an unrelated process | `server stop gw` | unrelated process left alone; stale file cleared; told it was not running *(docs silent)* | — | yes | DATA, UNTRUE |
 | SV-stop-06 | gw running, then `server remove gw` | `server stop gw` | stops the still-running process *(docs silent)* | — | yes | UNTRUE |
 | SV-stop-07 | invalid name | `server stop "bad!"` | error invalid name *(docs silent on the invalid-name message)* | StopServerCommandHandlerTests.HandleAsync_fails_with_InvalidName_when_name_is_garbage | no | |
@@ -623,23 +623,23 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 ### server status
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| SV-status-01 | no config | `server status` | servers (none), routes (none) *(docs silent on the empty output for servers and routes)* | — | unknown | |
+| SV-status-01 | no config | `server status` | servers (none), routes (none) *(docs silent on the empty output for servers and routes)* | — | no | |
 | SV-status-02 | gw running | `server status` | gw [running pid N] *(docs silent on the running-pid output format)* | — | no | |
-| SV-status-03 | gw stopped | `server status` | gw [stopped] *(docs silent on the stopped output format)* | — | unknown | |
-| SV-status-04 | stale PID, process dead | `server status` | gw marked stale / not running *(docs silent on stale-PID handling)* | — | unknown | |
+| SV-status-03 | gw stopped | `server status` | gw [stopped] *(docs silent on the stopped output format)* | — | no | |
+| SV-status-04 | stale PID, process dead | `server status` | gw marked stale / not running *(docs silent on stale-PID handling)* | — | no | |
 | SV-status-05 | stale PID reused by unrelated process | `server status` | gw not running *(docs silent on PID-reuse handling)* | — | yes | UNTRUE |
 | SV-status-06 | first instance running, second `start` failed on port | `server status` | gw [running pid of first] *(docs silent on the running PID)* | — | yes | UNTRUE |
-| SV-status-07 | config invalid | `server status` | config error, non-zero | — | unknown | |
+| SV-status-07 | config invalid | `server status` | config error, non-zero | — | no | |
 
 ### server log
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| SV-log-01 | gw has a log file | `server log gw` | last 50 lines, exit 0 | — | unknown | |
-| SV-log-02 | gw running | `server log gw -f`, then Ctrl+C | follows new lines; Ctrl+C exits cleanly *(docs silent on clean exit on Ctrl+C)* | — | unknown | |
+| SV-log-01 | gw has a log file | `server log gw` | last 50 lines, exit 0 | — | yes | UNTRUE |
+| SV-log-02 | gw running | `server log gw -f`, then Ctrl+C | follows new lines; Ctrl+C exits cleanly *(docs silent on clean exit on Ctrl+C)* | — | yes | |
 | SV-log-03 | gw never started, log dir exists | `server log gw` | error "no log file for server gw" *(docs silent on the missing-log error message)* | — | no | |
 | SV-log-04 | first run: log directory does not exist | `server log gw` | same clear "no log" error *(docs silent on the missing-directory behavior and error message)* | — | no | |
 | SV-log-05 | servers `a` and `a-b` both have logs | `server log a` | shows a's log only *(docs silent on whether prefix-matching logs are excluded)* | — | yes | UNTRUE |
-| SV-log-06 | no server gw in config | `server log gw` | error "no such server" *(docs silent on the no-such-server error)* | — | unknown | |
+| SV-log-06 | no server gw in config | `server log gw` | error "no such server" *(docs silent on the no-such-server error)* | — | yes | |
 | SV-log-07 | any | `--tail -1` / `--tail abc` | usage error, exit 2 *(docs silent on which `--tail` values are rejected)* | — | yes | |
 
 ## Management API
@@ -649,28 +649,28 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 |---|---|---|---|---|---|---|
 | AP-start-01 | first run, no config, no tokens | `api start` | HTTP listener on `127.0.0.1:8080`; requests pass without a token | ApiTokenAuthenticationTests.Empty_store_with_AllowAnonymous_lets_request_through (middleware only) | no | |
 | AP-start-02 | tokens exist | `api start`, request without token | 401 `missing API token` *(docs silent on the message text)* | ApiTokenAuthenticationTests.Missing_token_with_tokens_configured_returns_401 | no | |
-| AP-start-03 | any | `api start --port 9000` | listens on `9000` | — | unknown | |
+| AP-start-03 | any | `api start --port 9000` | listens on `9000` | — | no | |
 | AP-start-04 | any | `--port 0`, `--port 70000`, `--port abc` | clear usage error, non-zero exit, no listener *(docs silent on the validation message and no-listener behavior)* | — | yes | UNTRUE |
 | AP-start-05 | any | `--bind not-an-ip` | `invalid --bind value`, usage exit *(docs silent on the message text)* | — | no | |
 | AP-start-06 | no tokens | `--bind` non-loopback without `--allow-anonymous` | refused before binding with a remediation message | — | no | |
 | AP-start-07 | no tokens | `--bind` non-loopback `--allow-anonymous` | listener starts, anonymous allowed | — | no | |
-| AP-start-08 | port already used by another program | `api start` | error naming the port, non-zero exit *(docs silent on the port-naming error message)* | — | unknown | |
+| AP-start-08 | port already used by another program | `api start` | error naming the port, non-zero exit *(docs silent on the port-naming error message)* | — | no | |
 | AP-start-09 | one `api start` already running | second `api start` (same port) | second fails; first keeps running and `api stop` still stops it *(docs silent)* | — | yes | UNTRUE |
 | AP-start-10 | running | Ctrl+C | listener stops, exit 0, PID record removed *(docs silent on exit code)* | — | no | |
 | AP-start-11 | any | `--tls` alone (no cert, no self-signed) | error: needs cert or self-signed *(docs silent on the error wording)* | TlsConfigTests.From_enabled_with_neither_cert_nor_selfSigned_fails | no | |
 | AP-start-12 | any | `--tls --tls-self-signed` | HTTPS on `8443`, warning `dev only` | TlsCertificateLoaderTests.Load_self_signed_returns_a_valid_24h_cert (loader only) | no | |
 | AP-start-13 | any configuration | `api start --tls --tls-cert x.pem --tls-self-signed` | error: choose one *(docs silent on the error message)* | TlsConfigTests.From_enabled_with_both_cert_and_selfSigned_fails | no | |
 | AP-start-14 | cert file missing | `--tls-cert missing.pfx` | error naming file, non-zero exit, no listener *(docs silent on whether the error names the file)* | TlsCertificateLoaderTests.Load_cert_path_missing_returns_TlsCertFileMissing | no | |
-| AP-start-15 | PFX with password | `--tls-password-env VAR` with VAR unset or wrong | error saying password missing/wrong *(docs silent on the message text)* | — | unknown | |
-| AP-start-16 | PEM cert | `--tls-cert x.pem` without `--tls-key` | error asking for the key *(docs silent on the error asking for the key)* | — | unknown | |
+| AP-start-15 | PFX with password | `--tls-password-env VAR` with VAR unset or wrong | error saying password missing/wrong *(docs silent on the message text)* | — | no | |
+| AP-start-16 | PEM cert | `--tls-cert x.pem` without `--tls-key` | error asking for the key *(docs silent on the error asking for the key)* | — | yes | |
 | AP-start-17 | any | `--tls-client-required` without `--tls-client-ca` | error: CA required | TlsConfigTests.From_client_required_without_ca_path_fails | no | |
-| AP-start-18 | mTLS on | client without certificate | handshake refused | — | unknown | |
-| AP-start-19 | TLS on with file cert, running | cert/key files replaced on disk | next handshake uses new cert, no restart | — | unknown | |
-| AP-start-20 | TLS on, running | rotated file is invalid/half-written | old cert keeps serving, warning logged | — | unknown | |
+| AP-start-18 | mTLS on | client without certificate | handshake refused | — | no | |
+| AP-start-19 | TLS on with file cert, running | cert/key files replaced on disk | next handshake uses new cert, no restart | — | no | |
+| AP-start-20 | TLS on, running | rotated file is invalid/half-written | old cert keeps serving, warning logged | — | no | |
 | AP-start-21 | config file has `[api.tls]` | `api start` with no `--tls` flags | config TLS used; any `--tls*` flag fully overrides it | — | no | |
-| AP-start-22 | damaged config file | `api start` | error about config, or start with defaults and a warning *(docs silent)* | — | unknown | |
+| AP-start-22 | damaged config file | `api start` | error about config, or start with defaults and a warning *(docs silent)* | — | yes | |
 | AP-start-23 | damaged token file | `api start`, request | request rejected (401 `token_store_unavailable`), not silently anonymous | — | no | |
-| AP-start-24 | loopback API starts with tokens and all tokens are then revoked | a request is made without a token | loopback behaves as "no tokens" i.e. open, or stays locked with message *(docs silent on the behaviour after revocation)* | ApiTokenAuthenticationTests.Empty_store_without_AllowAnonymous_blocks_request (middleware only) | unknown | |
+| AP-start-24 | loopback API starts with tokens and all tokens are then revoked | a request is made without a token | loopback behaves as "no tokens" i.e. open, or stays locked with message *(docs silent on the behaviour after revocation)* | ApiTokenAuthenticationTests.Empty_store_without_AllowAnonymous_blocks_request (middleware only) | no | |
 
 Skipped: JSON vs table and two devices do not apply to `api start`.
 
@@ -698,7 +698,7 @@ Skipped: there are no flags; the output has one form.
 | AP-create-08 | any | `--expires 2020-01-01T00:00:00Z` (past) | error: already expired *(docs silent on the already-expired error behavior)* | — | yes | UNTRUE |
 | AP-create-09 | damaged token file | `create` | error, damaged file left untouched *(docs silent)* | — | no | DATA |
 | AP-create-10 | token dir not writable | `create` | error, no token printed *(docs silent on whether the token is printed)* | ApiTokenHandlersTests.Create_surfaces_store_save_failure | no | |
-| AP-create-11 | server running and serving authenticated requests | `create` | new token persists and works *(docs silent)* | — | unknown | DATA |
+| AP-create-11 | server running and serving authenticated requests | `create` | new token persists and works *(docs silent)* | — | no | DATA |
 
 ### api token list
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -717,7 +717,7 @@ Skipped: there are no flags; the output has one form.
 | AP-revoke-02 | any token store | `revoke unknown` | `no API token with id`, non-zero *(docs silent on the unknown-token message)* | ApiTokenHandlersTests.Revoke_unknown_id_returns_RevokeApiTokenUnknown | no | |
 | AP-revoke-03 | any | `revoke` (no id) | usage error, exit 2 | — | yes | |
 | AP-revoke-04 | the token was already revoked | `revoke <id>` again | `no API token with id` *(docs silent on the exact message)* | — | no | |
-| AP-revoke-05 | server running, client using that token | `revoke <id>` | next request with it gets 401; token stays revoked *(docs silent)* | — | unknown | UNTRUE |
+| AP-revoke-05 | server running, client using that token | `revoke <id>` | next request with it gets 401; token stays revoked *(docs silent)* | — | no | UNTRUE |
 | AP-revoke-06 | damaged token file | `revoke <id>` | error, file untouched *(docs silent)* | — | no | DATA |
 
 ### Management API (HTTP / WebSocket)
@@ -729,6 +729,6 @@ Skipped: there are no flags; the output has one form.
 | AP-http-04 | scoped token without write:scpi | SCPI query (HTTP, any path spelling, WebSocket) | 403 insufficient_scope | ScopeExpiryTests.Scoped_token_lacking_write_scope_is_403_on_query; ScopeExpiryTests.Scoped_token_lacking_write_scope_is_403_whatever_the_path_spelling; ScopeExpiryTests.Scoped_token_lacking_write_scope_is_403_on_the_visa_websocket | no | |
 | AP-http-05 | legacy unrestricted token | any route | allowed | ScopeExpiryTests.Legacy_unrestricted_token_passes_every_scope_gate | no | |
 | AP-http-06 | any | GET /healthz without token | 200 | ApiTokenAuthenticationTests.Healthz_is_accessible_without_token_even_when_anonymous_disabled | no | |
-| AP-http-07 | tokens exist | WebSocket with `ivi-cli-pat.<token>` sub-protocol | accepted | — | unknown | |
+| AP-http-07 | tokens exist | WebSocket with `ivi-cli-pat.<token>` sub-protocol | accepted | — | yes | |
 | AP-http-08 | damaged token file | request | 401 `token_store_unavailable` | — | no | |
-| AP-http-09 | TLS on | plain http:// request to the HTTPS port | refused *(docs silent on the refusal behavior)* | — | unknown | |
+| AP-http-09 | TLS on | plain http:// request to the HTTPS port | refused *(docs silent on the refusal behavior)* | — | no | |
