@@ -66,6 +66,14 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ### Fixed
 
+- **`visa query`, `visa read` and `visa write` now append the backend's
+  reason to `error: transport failure during <op>.` when the connection
+  was lost with a reason.** A VXI-11 reply over the size limit is one
+  example, with its byte counts; a timeout and a loss without a reason
+  keep the plain line. Control characters in the reason are written as
+  `\xNN`, and format characters and line or paragraph separators as
+  `\uNNNN`, so text from the instrument cannot move the cursor, start a
+  line or reorder the display.
 - **Fixed oversized and fragmented RPC reply handling in the VXI-11 client backend.** Each RPC reply record is limited to 16 MiB plus 4 KiB, and each query or read answer is limited to 16 MiB across its device_read replies. Records split into several fragments are refused. Exceeding either limit or splitting a record into fragments fails an open, query, read, write, or trigger with a transport error and drops that session; during close, a refused reply stops the teardown, and the connection is still released.
 - **The HiSLIP gateway escapes an unknown sub-address before showing it.**
   When no route matched the sub-address a client sent in `Initialize`,
