@@ -46,8 +46,9 @@ public static class ApiTokenAuthentication
     private static readonly string[] BypassPaths = { "/healthz", "/openapi/v1.json" };
 
     /// <summary>Installs the middleware ahead of any route map.</summary>
-    public static IApplicationBuilder UseApiTokenAuthentication(this WebApplication app)
+    public static IApplicationBuilder UseApiTokenAuthentication(this IApplicationBuilder app)
     {
+        var lastUses = new LastUseThrottle();
         app.Use(
             async (context, next) =>
             {
@@ -156,10 +157,14 @@ public static class ApiTokenAuthentication
 
                 // Best-effort last-used update — never fail the request if
                 // the touch save fails.
-                _ = store.SaveAsync(
-                    document.TouchLastUsed(match.Id, DateTimeOffset.UtcNow),
-                    CancellationToken.None
-                );
+                var now = DateTimeOffset.UtcNow;
+                if (lastUses.TakeIfDue(match.Id, now))
+                {
+                    _ = store.UpdateAsync(
+                        current => current.TouchLastUsed(match.Id, now),
+                        CancellationToken.None
+                    );
+                }
 
                 await next();
             }

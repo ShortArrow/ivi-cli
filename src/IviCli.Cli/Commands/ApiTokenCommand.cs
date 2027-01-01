@@ -2,7 +2,9 @@ using System.Collections.Immutable;
 using System.CommandLine;
 using System.Globalization;
 using System.Text.Json;
+using IviCli.Api.Authentication;
 using IviCli.Application.Auth;
+using IviCli.Application.Logging;
 using IviCli.Domain;
 using IviCli.Domain.Auth;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,9 +64,25 @@ public static class ApiTokenCommand
             {
                 var label = parseResult.GetValue(labelOpt) ?? string.Empty;
                 var scopes = parseResult.GetValue(scopeOpt) ?? Array.Empty<string>();
+                if (parseResult.GetResult(scopeOpt) is not null && scopes.Length == 0)
+                {
+                    Console.Error.WriteLine(
+                        "error: --scope needs a scope name; omit the option for an "
+                            + "unrestricted token."
+                    );
+                    return ExitCodeMapper.UsageError;
+                }
+                if (scopes.FirstOrDefault(s => !RoutePermissions.Scopes.Contains(s)) is { } other)
+                {
+                    Console.Error.WriteLine(
+                        $"error: --scope '{other}' is not one of "
+                            + $"{string.Join(", ", RoutePermissions.Scopes)}."
+                    );
+                    return ExitCodeMapper.UsageError;
+                }
                 var expiresRaw = parseResult.GetValue(expiresOpt);
                 DateTimeOffset? expiresAt = null;
-                if (!string.IsNullOrWhiteSpace(expiresRaw))
+                if (expiresRaw is not null)
                 {
                     var parsed = ParseExpiresAt(expiresRaw);
                     if (parsed is null)
@@ -92,7 +110,9 @@ public static class ApiTokenCommand
                 )
                 {
                     var err = ((Result<CreateApiTokenReport, ApiTokenStoreError>.Error)result).Err;
-                    Console.Error.WriteLine($"error: token store failed: {err.Message}");
+                    Console.Error.WriteLine(
+                        $"error: token store failed: {IviErrorMessages.Render(err)}"
+                    );
                     return ExitCodeMapper.ConfigurationError;
                 }
                 var displayLabel = string.IsNullOrEmpty(report.Stored.Label)
@@ -122,51 +142,57 @@ public static class ApiTokenCommand
     /// <summary>
     /// Parses an <c>--expires</c> argument as either a relative duration
     /// (<c>30d</c>, <c>12h</c>, <c>5m</c>, <c>120s</c>) added to the
-    /// current UTC time, or an absolute ISO-8601 instant. Returns null
-    /// when the input matches neither shape.
+    /// current UTC time, or an absolute ISO-8601 date or instant, in UTC
+    /// unless it carries an offset. Returns null when the input matches
+    /// neither shape or lies beyond the last representable instant.
     /// </summary>
     public static DateTimeOffset? ParseExpiresAt(string raw)
     {
         raw = raw.Trim();
-        if (raw.Length >= 2)
+        if (raw.Length >= 2 && SecondsPerUnit(raw[^1]) is { } unit)
         {
-            var unit = raw[^1];
-            var nPart = raw[..^1];
-            if (
-                (unit == 's' || unit == 'm' || unit == 'h' || unit == 'd')
-                && int.TryParse(
-                    nPart,
+            var now = DateTimeOffset.UtcNow;
+            return
+                int.TryParse(
+                    raw[..^1],
                     NumberStyles.Integer,
                     CultureInfo.InvariantCulture,
                     out var n
                 )
                 && n > 0
-            )
-            {
-                var now = DateTimeOffset.UtcNow;
-                return unit switch
-                {
-                    's' => now.AddSeconds(n),
-                    'm' => now.AddMinutes(n),
-                    'h' => now.AddHours(n),
-                    'd' => now.AddDays(n),
-                    _ => null,
-                };
-            }
+                && n * unit < (DateTimeOffset.MaxValue - now).TotalSeconds
+                ? now.AddSeconds(n * unit)
+                : null;
         }
-        if (
-            DateTimeOffset.TryParse(
-                raw,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
-                out var abs
-            )
+        return DateTimeOffset.TryParseExact(
+            raw,
+            InstantFormats,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+            out var instant
         )
-        {
-            return abs;
-        }
-        return null;
+            ? instant
+            : null;
     }
+
+    /// <summary>The last form is how <c>token list</c> shows an instant.</summary>
+    private static readonly string[] InstantFormats =
+    [
+        "yyyy-MM-dd",
+        "yyyy-MM-dd'T'HH:mmK",
+        "yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK",
+        "yyyy-MM-dd HH:mm:ssK",
+    ];
+
+    private static long? SecondsPerUnit(char unit) =>
+        unit switch
+        {
+            's' => 1,
+            'm' => 60,
+            'h' => 60 * 60,
+            'd' => 24 * 60 * 60,
+            _ => null,
+        };
 
     private static Command BuildList(IServiceProvider services)
     {
@@ -193,7 +219,9 @@ public static class ApiTokenCommand
                     var err = (
                         (Result<ImmutableArray<ApiToken>, ApiTokenStoreError>.Error)result
                     ).Err;
-                    Console.Error.WriteLine($"error: token store failed: {err.Message}");
+                    Console.Error.WriteLine(
+                        $"error: token store failed: {IviErrorMessages.Render(err)}"
+                    );
                     return ExitCodeMapper.ConfigurationError;
                 }
                 if (json)
@@ -287,7 +315,8 @@ public static class ApiTokenCommand
             error switch
             {
                 RevokeApiTokenUnknown u => $"error: no API token with id '{u.Id}'.",
-                RevokeApiTokenStoreFailure s => $"error: token store failed: {s.Inner.Message}",
+                RevokeApiTokenStoreFailure s =>
+                    $"error: token store failed: {IviErrorMessages.Render(s.Inner)}",
                 _ => "error: revoke failed.",
             }
         );

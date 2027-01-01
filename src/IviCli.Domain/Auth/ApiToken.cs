@@ -66,23 +66,16 @@ public sealed record ApiTokenDocument(ImmutableArray<ApiToken> Tokens)
     /// <summary>Returns a new document with <paramref name="token"/> appended.</summary>
     public ApiTokenDocument Add(ApiToken token) => this with { Tokens = Tokens.Add(token) };
 
-    /// <summary>Returns a new document without the token whose id matches.</summary>
+    /// <summary>
+    /// Returns a new document without any token that has the id, or null when
+    /// there is none. Ids are short and two tokens can share one.
+    /// </summary>
     public ApiTokenDocument? Remove(string id)
     {
-        var idx = -1;
-        for (var i = 0; i < Tokens.Length; i++)
-        {
-            if (string.Equals(Tokens[i].Id, id, StringComparison.OrdinalIgnoreCase))
-            {
-                idx = i;
-                break;
-            }
-        }
-        if (idx < 0)
-        {
-            return null;
-        }
-        return this with { Tokens = Tokens.RemoveAt(idx) };
+        var kept = Tokens.RemoveAll(t =>
+            string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase)
+        );
+        return kept.Length == Tokens.Length ? null : this with { Tokens = kept };
     }
 
     /// <summary>Looks up a token by its hex SHA-256 hash.</summary>
