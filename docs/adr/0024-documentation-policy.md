@@ -42,6 +42,7 @@ README, CONTRIBUTING, and CHANGELOG are deferred until they have a non-trivial f
 - **Japanese translations are permitted only for reader-facing documents** as i18n companions: PRD, README, CONTRIBUTING and conformance. ADR / glossary / source artifacts are English-only.
 - Paired bilingual documents use the language-switcher pattern (see §4).
 - Translations must be kept in sync within the same PR that changes the canonical English. If sync is broken and not repairable, the lagging translation file is archived rather than left misleading.
+- A translation may change on its own when only its wording changes and the English already says the same; the commit carries a `Translation-Only: <reason>` line so the pair check lets it through.
 
 ### 3. ADR conventions
 

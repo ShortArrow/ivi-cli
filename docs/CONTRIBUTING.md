@@ -39,7 +39,7 @@ All repository documentation is English-primary. Japanese mirrors (`*.jp.md`) ar
 
 The documents change in the same pull request as the code they describe. `.github/scripts/docs-follow.sh` fails a pull request, and a push, when:
 
-- the PRD, README, this file or the conformance document changes in one language only;
+- the PRD, README, this file or the conformance document changes in one language only (a commit line `Translation-Only: <reason>` lets the Japanese side change alone when only its wording changes);
 - a `feat`, `fix` or `perf` change, or a breaking one, touches `src/` without an entry under `[Unreleased]` in `docs/CHANGELOG.md`;
 - `docs/cli-reference.md` changes without the PRD and the CHANGELOG, or a command is added or removed without the README's command map;
 - a `*FormatterTests.cs` changes an existing expected output without the PRD and the CHANGELOG.
