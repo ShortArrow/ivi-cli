@@ -39,7 +39,7 @@ PackageReference を 1 つ増やすことは、再配布義務を 1 つ増やす
 
 文書は、それが説明するコードと同じ PR で変更します。`.github/scripts/docs-follow.sh` は、次のときに PR と push を失敗させます。
 
-- PRD・README・本ファイル・conformance 文書が、片方の言語だけ変わったとき
+- PRD・README・本ファイル・conformance 文書が、片方の言語だけ変わったとき（相手の言語版に反映する内容がなければ、片方のページだけを変更できます。コミットの題名の末尾に、日本語版なら `[jp-only]`、英語版なら `[en-only]`、どちらにも使える印として `[wording-only]` を付けます。ページごとに判定し、そのページに触れたすべてのコミットに、そのページの言語に使える印が必要です）
 - `feat`・`fix`・`perf`、または破壊的な変更が `src/` を変えたのに、`docs/CHANGELOG.md` の `[Unreleased]` に記載がないとき
 - `docs/cli-reference.md` が変わったのに PRD と CHANGELOG が変わっていないとき、またはコマンドが増減したのに README のコマンド一覧が変わっていないとき
 - `*FormatterTests.cs` が既存の出力の期待値を変えたのに、PRD と CHANGELOG が変わっていないとき

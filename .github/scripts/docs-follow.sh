@@ -10,6 +10,10 @@
 #   - a file that decides what ivi-cli stores or sends changes without
 #     docs/privacy-policy.md changing.
 # A commit line "Docs-Unaffected: <reason>" lifts every rule but the pairs.
+# A mark at the end of a commit's subject lets a page of a pair change alone:
+# [jp-only] the Japanese page, [en-only] the English one, [wording-only]
+# either. It holds for a page only when every commit that touched the page
+# carries a mark for it.
 #
 # Usage:
 #   docs-follow.sh <base> <head> [<title>]
@@ -17,10 +21,10 @@
 #       git. <title> is the pull request title, the
 #       subject of the squashed commit; without it every commit subject in
 #       <base>..<head> is read for its type.
-#   docs-follow.sh decide <files> <messages> <title> <old-ref> <new-ref> <pinned-diff>
+#   docs-follow.sh decide <files> <messages> <title> <old-ref> <new-ref> <pinned-diff> [<alone>]
 #       Decides from files: the changed paths, the commit messages, the
 #       command reference before and after, and the diff of the tests that
-#       pin output.
+#       pin output, and the pages that may change alone.
 set -euo pipefail
 
 readonly reference=docs/cli-reference.md
@@ -51,20 +55,21 @@ src/IviCli.Infrastructure/InfrastructureServiceCollectionExtensions.cs"
 readonly needs_changelog='^((feat|fix|perf)(\([^)]*\))?!?|[a-z]+(\([^)]*\))?!): |^BREAKING[ -]CHANGE: '
 
 decide() {
-  local files_file="$1" messages_file="$2" title="$3" old_ref="$4" new_ref="$5" pinned="$6"
+  local files_file="$1" messages_file="$2" title="$3" old_ref="$4" new_ref="$5" pinned="$6" alone="${7:-/dev/null}"
   local errors=0
 
   changed() { grep -qx -- "$1" "$files_file"; }
+  may_change_alone() { grep -qx -- "$1" "$alone"; }
   error() {
     echo "::error::$1"
     errors=$((errors + 1))
   }
 
   while read -r en jp; do
-    if changed "$en" && ! changed "$jp"; then
-      error "$en changed but $jp did not; change both in the same pull request."
-    elif changed "$jp" && ! changed "$en"; then
-      error "$jp changed but $en did not; change both in the same pull request."
+    if changed "$en" && ! changed "$jp" && ! may_change_alone "$en"; then
+      error "$en changed but $jp did not; change both in the same pull request, or end the subject of each commit that touched it with [en-only] when the Japanese has nothing to follow."
+    elif changed "$jp" && ! changed "$en" && ! may_change_alone "$jp"; then
+      error "$jp changed but $en did not; change both in the same pull request, or end the subject of each commit that touched it with [jp-only] when the English has nothing to follow."
     fi
   done <<<"$pairs"
 
@@ -111,6 +116,15 @@ decide() {
   echo "docs-follow: the documents follow the change"
 }
 
+# marked_alone <page> <mark>: every commit in the range that touched the page
+# ends its subject with the mark or with [wording-only]. Merges are left out:
+# what a merge of main brings was checked there.
+marked_alone() {
+  local subjects
+  subjects="$(git log --no-show-signature --full-history --no-merges --format=%s "$base..$head" -- "$1")"
+  [ -n "$subjects" ] && ! grep -qvE "\[($2|wording-only)\]\$" <<<"$subjects"
+}
+
 if [ "${1:-}" = decide ]; then
   shift
   decide "$@"
@@ -127,4 +141,8 @@ git log --format='%B' "$base..$head" >"$work/messages"
 git show "$base:$reference" >"$work/old" 2>/dev/null || : >"$work/old"
 git show "$head:$reference" >"$work/new" 2>/dev/null || : >"$work/new"
 git diff "$base" "$head" -- "$pinned_tests" >"$work/pinned"
-decide "$work/files" "$work/messages" "$title" "$work/old" "$work/new" "$work/pinned"
+while read -r en jp; do
+  if marked_alone "$en" en-only; then echo "$en"; fi
+  if marked_alone "$jp" jp-only; then echo "$jp"; fi
+done <<<"$pairs" >"$work/alone"
+decide "$work/files" "$work/messages" "$title" "$work/old" "$work/new" "$work/pinned" "$work/alone"
