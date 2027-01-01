@@ -42,6 +42,7 @@ README, CONTRIBUTING, and CHANGELOG are deferred until they have a non-trivial f
 - **Japanese translations are permitted only for reader-facing documents** as i18n companions: PRD, README, CONTRIBUTING and conformance. ADR / glossary / source artifacts are English-only.
 - Paired bilingual documents use the language-switcher pattern (see §4).
 - Translations must be kept in sync within the same PR that changes the canonical English. If sync is broken and not repairable, the lagging translation file is archived rather than left misleading.
+- A page may change on its own when the other language has nothing to follow: end the commit subject with `[jp-only]` for the Japanese page, `[en-only]` for the English page or `[wording-only]` for either; this holds only when every commit that touched the page, merges aside, carries a mark for its language. The mark holds per page, so one marked commit does not excuse another page in the same pull request.
 
 ### 3. ADR conventions
 
