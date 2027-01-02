@@ -18,7 +18,11 @@ public static class FakeBackendServiceCollectionExtensions
         services.AddSingleton<IIviBackend>(sp => sp.GetRequiredService<FakeBackend>());
         services.AddSingleton<FakeBackendScanner>();
         services.AddSingleton<IBackendScanner>(sp => sp.GetRequiredService<FakeBackendScanner>());
-        services.AddSingleton<IScenarioBindingRefresher, SessionScenarioBindingRefresher>();
+        services.AddSingleton<SimulationRefusals>();
+        services.AddSingleton<SessionScenarioBindingRefresher>();
+        services.AddSingleton<IScenarioBindingRefresher>(sp =>
+            sp.GetRequiredService<SessionScenarioBindingRefresher>()
+        );
         return services;
     }
 }

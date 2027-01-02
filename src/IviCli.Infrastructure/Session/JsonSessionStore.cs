@@ -44,7 +44,7 @@ public sealed class JsonSessionStore : ISessionStore
         string text;
         try
         {
-            text = await _fs.File.ReadAllTextAsync(_path, ct);
+            text = await ReadWithRetryAsync(ct);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -55,7 +55,9 @@ public sealed class JsonSessionStore : ISessionStore
 
         if (string.IsNullOrWhiteSpace(text))
         {
-            return Result.Success<SessionState, SessionStoreError>(SessionState.Empty);
+            return Result.Failure<SessionState, SessionStoreError>(
+                new SessionStoreParseFailure("the file is empty")
+            );
         }
 
         SessionStateDto? dto;
@@ -72,7 +74,9 @@ public sealed class JsonSessionStore : ISessionStore
 
         if (dto is null)
         {
-            return Result.Success<SessionState, SessionStoreError>(SessionState.Empty);
+            return Result.Failure<SessionState, SessionStoreError>(
+                new SessionStoreParseFailure("the file holds null")
+            );
         }
 
         DeviceName? currentDevice = null;
@@ -204,6 +208,28 @@ public sealed class JsonSessionStore : ISessionStore
         }
 
         return Result.Success<Unit, SessionStoreError>(Unit.Value);
+    }
+
+    /// <summary>
+    /// Reads the session, trying again while another process replaces it: on
+    /// Windows a read at that moment fails, and a session that cannot be read
+    /// keeps every device from its instrument.
+    /// </summary>
+    private async Task<string> ReadWithRetryAsync(CancellationToken ct)
+    {
+        const int maxAttempts = 5;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await _fs.File.ReadAllTextAsync(_path, ct);
+            }
+            catch (Exception ex)
+                when (attempt < maxAttempts && ex is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(10 * attempt), ct);
+            }
+        }
     }
 
     /// <summary>

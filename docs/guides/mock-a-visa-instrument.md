@@ -36,6 +36,14 @@ it changes how that device is reached: while a device has an active scenario,
 resource. `mock scenario deactivate --for dut` clears the binding, and the
 next connection to the device opens its resource again.
 
+When the scenario a device is bound to is missing or damaged, `ivicli` does
+not open the resource either: commands for the device fail, and the error
+names the scenario and the `deactivate` that clears the binding. The same
+holds for every device when `session.json`, beside `config.toml`, cannot be
+read, because it records the bindings. A HiSLIP device is the exception: it
+is always opened, since a scenario answers for it only at its gateway. `mock scenario remove` refuses a
+scenario a device is bound to.
+
 The device `mock serve` registers has the resource `MOCK::INSTR`, which has
 no transport: while no scenario is bound to it, opening it fails, so a mock
 served that way never reaches an instrument. `visa add` refuses `MOCK::INSTR`.

@@ -156,6 +156,7 @@ Skipped: repeating `visa list` cannot change the outcome.
 | VD-status-06 | any | `visa status --json` | valid JSON with online/idn/failure *(docs silent on the fields)* | DeviceStatusFormatterTests.FormatJson_writes_an_online_device_with_its_idn_and_no_failure; DeviceStatusFormatterTests.FormatJson_writes_an_offline_device_with_its_failure_and_no_idn | no | |
 | VD-status-07 | slow device | Ctrl+C during probe | stops and exits non-zero | — | no | |
 | VD-status-08 | damaged config | `visa status psu1` | configuration error | — | no | |
+| VD-status-09 | psu1 bound to a scenario whose file is gone | `visa status psu1` | online no, and the failure names psu1 and the scenario; the instrument is not reached | SimulatedDeviceUserActions.The_status_says_which_device_was_not_connected_and_why | no | UNTRUE |
 
 ### doctor
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -226,6 +227,11 @@ Skipped: JSON vs table (there is no output option); config dir not writable.
 | VI-write-07 | device unreachable / never answers | `visa write psu1 "VOLT 5"` | transport error, non-zero exit; never reports success | — | yes | UNTRUE |
 | VI-write-08 | damaged config | `visa write psu1 "VOLT 5"` | config error, config untouched *(docs silent on whether config remains untouched)* | — | no | DATA |
 | VI-write-09 | write in flight | Ctrl+C | stops, "cancelled", exit 130 | — | yes | |
+| VI-write-10 | psu1 bound to a scenario whose file is gone | `visa write psu1 "OUTP ON"` | refused, exit 4, naming the scenario, the address not reached and the `deactivate` to run; the instrument is not reached | SimulatedDeviceUserActions.A_write_is_refused_when_the_scenario_file_is_gone | no | DATA |
+| VI-write-11 | psu1 bound to a scenario whose file is damaged | `visa write psu1 "OUTP ON"` | as VI-write-10 | SimulatedDeviceUserActions.A_write_is_refused_when_the_scenario_file_is_damaged | no | DATA |
+| VI-write-12 | session.json damaged or empty | `visa write psu1 "OUTP ON"` | refused, exit 4, naming the session file; the instrument is not reached | SimulatedDeviceUserActions.A_write_is_refused_when_the_session_file_is_damaged | no | DATA |
+| VI-write-13 | `IVICLI_SCENARIO` names no scenario, or no registered device to apply to | `visa write psu1 "OUTP ON"` | refused, exit 4, naming the variable; the instrument is not reached | SimulatedDeviceUserActions.A_write_is_refused_when_the_environment_asks_for_a_simulation_it_does_not_define | no | DATA |
+| VI-write-14 | no session.json | `visa write psu1 "OUTP ON"` | sent to the instrument | SimulatedDeviceUserActions.A_write_reaches_the_instrument_when_there_is_no_session_file | no | |
 
 ### visa read
 Skipped: JSON vs table (there is no output option); config dir not writable.
@@ -348,11 +354,13 @@ Skipped: table vs JSON cannot differ on error paths (the error goes to stderr in
 | MK-sremove-02 | `demo` absent | `remove demo` | `scenario 'demo' not found`, non-zero *(docs silent on the not-found message text)* | — | no | |
 | MK-sremove-03 | `demo` removed once | `remove demo` again | not found, non-zero | — | no | |
 | MK-sremove-04 | invalid name | `remove "bad!"` | invalid name, usage exit | — | no | |
-| MK-sremove-05 | `demo` bound to device `psu1` via `activate` | `remove demo` | refused while active; file and binding kept *(docs silent on the preserved file and binding)* | MockScenarioRemoveUserActions.Today_a_scenario_in_use_is_removed_and_the_next_query_goes_to_the_instrument (pins the opposite) | yes | DATA, UNTRUE |
-| MK-sremove-06 | `demo` served by `mock serve` (device `MOCK::INSTR` bound to it) | `remove demo` | refused, naming the binding / the `mock unserve` to run first *(docs silent on naming the binding and the command)* | — | yes | DATA, UNTRUE |
+| MK-sremove-05 | `demo` bound to device `psu1` via `activate` | `remove demo` | refused, naming psu1, `mock scenario deactivate --for psu1` and the address psu1 then reaches; file and binding kept | MockScenarioRemoveUserActions.A_scenario_in_use_is_kept_and_the_device_stays_simulated | no | DATA |
+| MK-sremove-06 | `demo` served by `mock serve` (device `MOCK::INSTR` bound to it) | `remove demo` | refused, naming the `mock unserve` to run first | MockScenarioRemoveUserActions.A_scenario_mock_serve_uses_is_kept_and_the_unserve_command_is_named | no | DATA |
 | MK-sremove-07 | `demo` file damaged TOML | `remove demo` | removed (user can delete a broken scenario) *(docs silent on damaged-file handling)* | — | no | |
 | MK-sremove-08 | dir not writable | `remove demo` | storage failure, file kept, non-zero *(docs silent on the file remaining unchanged and the message)* | — | no | |
 | MK-sremove-09 | none | `remove` (no args) | usage error, exit 2 | — | yes | |
+| MK-sremove-10 | session.json damaged | `remove demo` | refused, naming the session file; scenario kept, exit 4 | MockScenarioRemoveUserActions.A_scenario_is_kept_when_the_session_cannot_say_whether_it_is_in_use | no | DATA |
+| MK-sremove-11 | `IVICLI_SCENARIO=demo` binds `demo` | `remove demo` | refused, and the message says to unset the variable first | MockScenarioRemoveUserActions.The_refusal_names_the_variable_that_binds_the_scenario_on_every_command | no | |
 
 ### mock scenario show
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -391,6 +399,7 @@ Skipped: there is no `--json` on show, so table/JSON does not apply.
 | MK-sdeact-04 | no current device | `deactivate` | no device selected, usage exit *(docs silent on the no-device-selected message)* | — | no | |
 | MK-sdeact-05 | gateway serving psu1 | `deactivate --for psu1` | gateway stops using mock on next request | SessionScenarioBindingRefresherTests.NoBindingInSession_DeactivatesExistingBinding (the backend alone, not a connection through a gateway) | yes | UNTRUE |
 | MK-sdeact-06 | session damaged | `deactivate` | storage failure, non-zero *(docs silent on the storage-failure message)* | — | no | |
+| MK-sdeact-07 | psu1 bound to a scenario whose file is gone | `deactivate --for psu1` | binding cleared; psu1 reaches its instrument again | SimulatedDeviceUserActions.A_binding_to_a_scenario_that_is_gone_can_be_cleared | no | |
 
 ### mock scenario list-active
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -607,6 +616,9 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | SV-start-08 | config invalid | `server start gw` | config error, non-zero | — | no | |
 | SV-start-09 | gw has no routes | `server start gw` | starts, or warns nothing is routed *(docs silent on whether it warns about no routes)* | — | no | |
 | SV-start-10 | any | `server start` (no args) | usage error, exit 2 | — | yes | |
+| SV-start-11 | the gateway's device is bound to a scenario whose file is gone | `server start gw`, then a client connects | the connection is closed and the instrument is not reached | SimulatedDeviceUserActions.A_gateway_started_without_the_scenario_does_not_reach_the_instrument | no | DATA |
+| SV-start-12 | `IVICLI_SCENARIO` is not a valid name, `IVICLI_SCENARIO_FOR` names the gateway's device | `server start gw`, then a client connects | the connection is closed and the instrument is not reached | SimulatedDeviceUserActions.A_gateway_started_with_an_invalid_scenario_name_does_not_reach_the_instrument | no | DATA |
+| SV-start-13 | session.json damaged, `IVICLI_SCENARIO` and `IVICLI_SCENARIO_FOR` name a scenario and the gateway's device | `server start gw`, then session.json is deleted | clients are answered from the scenario before and after | SimulatedDeviceUserActions.A_gateway_keeps_the_scenario_of_the_environment_when_a_damaged_session_is_deleted | no | DATA |
 
 ### server stop
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |

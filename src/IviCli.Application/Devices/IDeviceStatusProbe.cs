@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using IviCli.Application.Backends;
+using IviCli.Application.Logging;
 using IviCli.Domain;
 using IviCli.Domain.Devices;
 using IviCli.Domain.Scpi;
@@ -53,7 +54,7 @@ public sealed class DefaultDeviceStatusProbe : IDeviceStatusProbe
                 IsOnline: false,
                 ResponseTime: TimeSpan.Zero,
                 IdnResponse: null,
-                FailureMessage: err.Message
+                FailureMessage: IviErrorMessages.Render(err)
             );
         }
 
@@ -68,7 +69,7 @@ public sealed class DefaultDeviceStatusProbe : IDeviceStatusProbe
                 IsOnline: false,
                 ResponseTime: stopwatch.Elapsed,
                 IdnResponse: null,
-                FailureMessage: err.Message
+                FailureMessage: IviErrorMessages.Render(err)
             );
         }
 
@@ -84,7 +85,7 @@ public sealed class DefaultDeviceStatusProbe : IDeviceStatusProbe
                     IsOnline: false,
                     ResponseTime: stopwatch.Elapsed,
                     IdnResponse: null,
-                    FailureMessage: err.Message
+                    FailureMessage: IviErrorMessages.Render(err)
                 );
             }
             return new DeviceStatus(

@@ -213,6 +213,61 @@ public sealed class DefaultBackendFactoryTests
             .ShouldBeOfType<NoScenarioBound>();
     }
 
+    [Theory]
+    [InlineData("TCPIP0::host::inst0::INSTR")]
+    [InlineData("TCPIP0::host::5025::SOCKET")]
+    [InlineData("USB0::0x1234::0x5678::SN::INSTR")]
+    [InlineData("GPIB0::5::INSTR")]
+    [InlineData("MOCK::INSTR")]
+    public void A_device_whose_simulation_cannot_be_read_is_not_routed_to_its_instrument(
+        string resource
+    )
+    {
+        RefusingFactory()
+            .CreateFor(BuildDevice(resource))
+            .ShouldBeError()
+            .ShouldBeOfType<SimulationUnreadable>()
+            .DeviceName.Value.ShouldBe("d");
+    }
+
+    /// <summary>
+    /// A scenario never answers for a HiSLIP device on the client side, so a
+    /// scenario that cannot be read says nothing about it.
+    /// </summary>
+    [Fact]
+    public void A_HiSLIP_device_is_routed_although_its_simulation_cannot_be_read()
+    {
+        RefusingFactory().CreateFor(BuildDevice("TCPIP0::host::hislip0::INSTR")).ShouldBeOk();
+    }
+
+    /// <summary>Under <c>IVICLI_MOCK_ONLY</c> nothing connects out.</summary>
+    [Fact]
+    public void A_refused_device_still_reaches_the_fallback_when_it_has_no_transport()
+    {
+        var fallback = new MarkerBackend("fallback");
+        new DefaultBackendFactory(fallback, refusals: RefusingEverything())
+            .CreateFor(BuildDevice("TCPIP0::host::5025::SOCKET"))
+            .ShouldBeOk()
+            .ShouldBeSameAs(fallback);
+    }
+
+    private static DefaultBackendFactory RefusingFactory() =>
+        new(
+            new MarkerBackend("fallback"),
+            localBackend: new MarkerBackend("local"),
+            hislipBackend: new MarkerBackend("hislip"),
+            socketBackend: new MarkerBackend("socket"),
+            vxi11Backend: new MarkerBackend("vxi11"),
+            refusals: RefusingEverything()
+        );
+
+    private static SimulationRefusals RefusingEverything()
+    {
+        var refusals = new SimulationRefusals();
+        refusals.RefuseAllUntilSessionIsRead(new SimulationDoubt("unreadable", "repair it"));
+        return refusals;
+    }
+
     private static Device BuildDevice(string resource) =>
         new(
             DeviceName.From("d").ShouldBeOk(),

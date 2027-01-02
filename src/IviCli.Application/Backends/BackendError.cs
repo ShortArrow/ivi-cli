@@ -223,6 +223,29 @@ public sealed record NoScenarioBound(DeviceName DeviceName) : BackendError
 }
 
 /// <summary>
+/// A simulation was asked for the device and could not be read, so the
+/// device was not connected to its instrument (ADR 0026 §18).
+/// </summary>
+/// <param name="DeviceName">The device.</param>
+/// <param name="Resource">Where the device would have been reached.</param>
+/// <param name="Doubt">Why it is not known how the device is simulated.</param>
+public sealed record SimulationUnreadable(
+    DeviceName DeviceName,
+    VisaResource Resource,
+    SimulationDoubt Doubt
+) : BackendError
+{
+    /// <inheritdoc/>
+    public override LogSeverity Severity => LogSeverity.Error;
+
+    /// <inheritdoc/>
+    public override string Message => "device {DeviceName} was not connected: {Cause}";
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<object?> LogArgs => new object?[] { DeviceName, Doubt.Cause };
+}
+
+/// <summary>
 /// The backend session pool (ADR 0038) waited longer than the device's
 /// configured timeout for an in-use entry to be released. Distinct from
 /// <see cref="TransportTimeout"/> (which means the wire didn't respond)

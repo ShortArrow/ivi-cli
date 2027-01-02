@@ -243,7 +243,7 @@ Create an empty scenario.
 
 ## `ivicli mock scenario remove`
 
-Remove a scenario.
+Remove a scenario; refused while a device is bound to it.
 
 | Argument | Arity | Description |
 | --- | --- | --- |

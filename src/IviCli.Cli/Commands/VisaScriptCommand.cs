@@ -81,7 +81,7 @@ public static class VisaScriptCommand
             ScriptDeviceParseFailure or ScriptDeviceInvalidName or ScriptDeviceNoTarget =>
                 ExitCodeMapper.UsageError,
             ScriptDeviceUnknown => ExitCodeMapper.DeviceError,
-            ScriptDeviceTransportFailure => ExitCodeMapper.TransportError,
+            ScriptDeviceTransportFailure t => TransportFailureMessage.ExitCodeFor(t.Inner),
             ScriptDeviceAssertFailure or ScriptDeviceValuesFailure => ExitCodeMapper.GenericFailure,
             ScriptDeviceStoreFailure => ExitCodeMapper.ConfigurationError,
             _ => ExitCodeMapper.GenericFailure,
@@ -97,7 +97,8 @@ public static class VisaScriptCommand
             ScriptDeviceNoTarget =>
                 "error: no current device. Use `visa use <name>` first or pass --device.",
             ScriptDeviceUnknown u => $"error: no device named '{u.Name.Value}'.",
-            ScriptDeviceTransportFailure t => $"error: transport failure on script line {t.Line}.",
+            ScriptDeviceTransportFailure t => TransportFailureMessage.NotConnected(t.Inner)
+                ?? $"error: transport failure on script line {t.Line}.",
             ScriptDeviceAssertFailure a =>
                 $"error: assert /{a.Pattern}/ failed on line {a.Line} (actual: {DisplayText.Clip(a.Actual)}).",
             ScriptDeviceValuesFailure v =>

@@ -207,7 +207,8 @@ public static class MockScenarioCommand
                 RecordScenarioNoTarget =>
                     "error: no current device. Use `visa use <name>` first or pass --device.",
                 RecordScenarioUnknownDevice u => $"error: no device named '{u.Name.Value}'.",
-                RecordScenarioTransportFailure => "error: transport failure while recording.",
+                RecordScenarioTransportFailure t => TransportFailureMessage.NotConnected(t.Inner)
+                    ?? "error: transport failure while recording.",
                 RecordScenarioStoreFailure => "error: scenario storage failed.",
                 _ => "error: scenario recording failed.",
             }
@@ -219,7 +220,7 @@ public static class MockScenarioCommand
             or RecordScenarioInvalidDeviceName
             or RecordScenarioNoTarget => ExitCodeMapper.UsageError,
             RecordScenarioUnknownDevice => ExitCodeMapper.DeviceError,
-            RecordScenarioTransportFailure => ExitCodeMapper.TransportError,
+            RecordScenarioTransportFailure t => TransportFailureMessage.ExitCodeFor(t.Inner),
             RecordScenarioStoreFailure => ExitCodeMapper.ConfigurationError,
             _ => ExitCodeMapper.GenericFailure,
         };
@@ -340,7 +341,10 @@ public static class MockScenarioCommand
     {
         var nameArg = new Argument<string>("name") { Description = "Scenario name." };
 
-        var cmd = new Command("remove", "Remove a scenario.");
+        var cmd = new Command(
+            "remove",
+            "Remove a scenario; refused while a device is bound to it."
+        );
         cmd.Arguments.Add(nameArg);
 
         cmd.SetAction(
@@ -363,6 +367,18 @@ public static class MockScenarioCommand
                             logger,
                             $"error: invalid scenario name '{n.Raw}'.",
                             ExitCodeMapper.UsageError
+                        ),
+                        RemoveScenarioInUse used => LogAndUserError(
+                            err.Err,
+                            logger,
+                            ScenarioInUseMessage.For(used),
+                            ExitCodeMapper.DeviceError
+                        ),
+                        RemoveScenarioSessionFailure s => LogAndUserError(
+                            err.Err,
+                            logger,
+                            $"error: the scenario was kept, because the session, which says whether a device uses it, cannot be read. {SessionFailureMessage.For(s.Inner)}.",
+                            ExitCodeMapper.ConfigurationError
                         ),
                         RemoveScenarioNotFound nf => LogAndUserError(
                             err.Err,

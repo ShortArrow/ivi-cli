@@ -16,14 +16,9 @@ public sealed class MockScenarioRemoveUserActions : IDisposable
 
     public void Dispose() => _ivicli.Dispose();
 
-    /// <summary>
-    /// Pins what <c>ivicli</c> does today, which is not what the row expects.
-    /// When this fails because the removal is refused, assert the row's Then
-    /// here instead and set its Differs to <c>no</c>.
-    /// </summary>
     [Fact]
     [Trait("UserAction", "MK-sremove-05")]
-    public async Task Today_a_scenario_in_use_is_removed_and_the_next_query_goes_to_the_instrument()
+    public async Task A_scenario_in_use_is_kept_and_the_device_stays_simulated()
     {
         using var instrument = new TcpListener(IPAddress.Loopback, 0);
         instrument.Start();
@@ -46,15 +41,79 @@ public sealed class MockScenarioRemoveUserActions : IDisposable
         (await Succeed("visa", "query", "psu1", "*IDN?")).Stdout.TrimEnd().ShouldBe(Idn);
         instrument.Pending().ShouldBeFalse();
 
-        var removal = await Succeed("mock", "scenario", "remove", "demo");
+        var removal = await _ivicli.RunAsync("mock", "scenario", "remove", "demo");
 
-        removal.Stdout.TrimEnd().ShouldBe("removed scenario demo");
-        removal.Stderr.ShouldBeEmpty();
-        (await _ivicli.RunAsync("mock", "scenario", "show", "demo")).Stderr.ShouldContain(
-            "scenario 'demo' not found"
+        removal.ExitCode.ShouldNotBe(0);
+        removal.Stderr.ShouldContain("psu1");
+        removal.Stderr.ShouldContain($"TCPIP0::127.0.0.1::{port}::SOCKET");
+        removal.Stderr.ShouldContain("ivicli mock scenario deactivate --for psu1");
+        (await Succeed("visa", "query", "psu1", "*IDN?")).Stdout.TrimEnd().ShouldBe(Idn);
+        instrument.Pending().ShouldBeFalse();
+    }
+
+    [Fact]
+    [Trait("UserAction", "MK-sremove-06")]
+    public async Task A_scenario_mock_serve_uses_is_kept_and_the_unserve_command_is_named()
+    {
+        await Succeed("mock", "scenario", "create", "demo", "--idn", Idn, "--initial", "idle");
+        await _ivicli.StartAsync(
+            "listening on",
+            "mock",
+            "serve",
+            "demo",
+            "--type",
+            "socket",
+            "--port",
+            FreePort()
         );
-        await _ivicli.RunAsync("visa", "query", "psu1", "*IDN?");
-        instrument.Pending().ShouldBeTrue();
+
+        var removal = await _ivicli.RunAsync("mock", "scenario", "remove", "demo");
+
+        removal.ExitCode.ShouldNotBe(0);
+        removal.Stderr.ShouldContain("ivicli mock unserve mock-socket-");
+        await Succeed("mock", "scenario", "show", "demo");
+    }
+
+    [Fact]
+    [Trait("UserAction", "MK-sremove-10")]
+    public async Task A_scenario_is_kept_when_the_session_cannot_say_whether_it_is_in_use()
+    {
+        await Succeed("mock", "scenario", "create", "demo", "--idn", Idn, "--initial", "idle");
+        await File.WriteAllTextAsync(
+            _ivicli.SessionFile,
+            "{broken",
+            TestContext.Current.CancellationToken
+        );
+
+        var removal = await _ivicli.RunAsync("mock", "scenario", "remove", "demo");
+
+        removal.ExitCode.ShouldBe(4, removal.Stderr);
+        removal.Stderr.ShouldContain(_ivicli.SessionFile);
+        await Succeed("mock", "scenario", "show", "demo");
+    }
+
+    [Fact]
+    [Trait("UserAction", "MK-sremove-11")]
+    public async Task The_refusal_names_the_variable_that_binds_the_scenario_on_every_command()
+    {
+        await Succeed("mock", "scenario", "create", "demo", "--idn", Idn, "--initial", "idle");
+        await Succeed("visa", "add", "psu1", "TCPIP::127.0.0.1::1::SOCKET");
+        _ivicli.Environment["IVICLI_SCENARIO"] = "demo";
+        _ivicli.Environment["IVICLI_SCENARIO_FOR"] = "psu1";
+
+        var removal = await _ivicli.RunAsync("mock", "scenario", "remove", "demo");
+
+        removal.ExitCode.ShouldNotBe(0);
+        removal.Stderr.ShouldContain("unset IVICLI_SCENARIO");
+    }
+
+    private static string FreePort()
+    {
+        using var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        return ((IPEndPoint)probe.LocalEndpoint).Port.ToString(
+            System.Globalization.CultureInfo.InvariantCulture
+        );
     }
 
     private async Task<IvicliProcess.Outcome> Succeed(params string[] args)

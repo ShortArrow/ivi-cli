@@ -20,7 +20,7 @@ can be moved with the setting in the last column.
 | Data | Windows | Linux | Override |
 | --- | --- | --- | --- |
 | Configuration (`config.toml`): device aliases, VISA resource addresses (host names, IP addresses and serial ports), servers, routes and settings | `%LOCALAPPDATA%\ivi-cli\config.toml` | `$XDG_CONFIG_HOME/ivi-cli/config.toml` | `IVICLI_CONFIG` |
-| Current device (`session.json`) and mock scenarios (`scenarios/`) | in the same folder as `config.toml` | in the same folder as `config.toml` | follows `IVICLI_CONFIG` |
+| Current device and which device uses which mock scenario (`session.json`), and mock scenarios (`scenarios/`) | in the same folder as `config.toml` | in the same folder as `config.toml` | follows `IVICLI_CONFIG` |
 | Management API tokens (`api-tokens.toml`): id, SHA-256 hash, label, creation time, last-use time, scopes, expiry | `%LOCALAPPDATA%\ivi-cli\auth\` | `$XDG_CONFIG_HOME/ivi-cli/auth/` | `IVICLI_AUTH_DIR` |
 | Audit log (`audit.ndjson`) | `%LOCALAPPDATA%\ivi-cli\audit\` | `$XDG_CONFIG_HOME/ivi-cli/audit/` | `IVICLI_AUDIT_DIR` or `[audit].path` |
 | Application logs (`ivi-cli-*.log`) | `%LOCALAPPDATA%\ivi-cli\logs\` | `$XDG_STATE_HOME/ivi-cli/logs/` | `IVICLI_LOG_DIR` or `--log-file` |

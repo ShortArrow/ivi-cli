@@ -1,7 +1,6 @@
 using System.CommandLine;
 using IviCli.Application;
 using IviCli.Application.Mock;
-using IviCli.Application.Session;
 using IviCli.Backends.Fake;
 using IviCli.Backends.HiSlip;
 using IviCli.Backends.Local;
@@ -15,7 +14,6 @@ using IviCli.Cli.Paths;
 using IviCli.Domain;
 using IviCli.Domain.Devices;
 using IviCli.Domain.Mock;
-using IviCli.Domain.Session;
 using IviCli.Infrastructure;
 using IviCli.Server;
 using Microsoft.Extensions.DependencyInjection;
@@ -360,7 +358,7 @@ internal static class Program
             // help or a version and touches no backend at all.
             if (ScenarioActivation.IsNeededFor(parseResult))
             {
-                await ActivateScenarioIfRequested(provider, cts.Token);
+                await SimulationStartup.ApplyAsync(provider, cts.Token);
             }
 
             return await parseResult.InvokeAsync(cancellationToken: cts.Token);
@@ -482,126 +480,6 @@ internal static class Program
                 registry.Bind(sub, sub.Arguments[0].Name, server);
             }
         }
-    }
-
-    private static async Task ActivateScenarioIfRequested(
-        IServiceProvider services,
-        CancellationToken ct
-    )
-    {
-        var store = services.GetRequiredService<IScenarioStore>();
-        var fake = services.GetRequiredService<FakeBackend>();
-
-        // Highest precedence: IVICLI_SCENARIO env var. The target device
-        // is resolved in this order: IVICLI_SCENARIO_FOR (explicit env)
-        // → session.CurrentDevice (the `visa use` default). When neither
-        // is set, the env var is ignored with a warning — there's nothing
-        // to bind to. The explicit env exists so containers and CI runs
-        // can pre-load a scenario without writing session.json first
-        // (Dockerfile `IVICLI_SCENARIO_FOR=mock1` covers the canonical
-        // mock-container case).
-        string? envScenario = Environment.GetEnvironmentVariable("IVICLI_SCENARIO");
-        string? envScenarioFor = Environment.GetEnvironmentVariable("IVICLI_SCENARIO_FOR");
-
-        var sessionStore = services.GetRequiredService<ISessionStore>();
-        var sessionResult = await sessionStore.LoadAsync(ct);
-        if (sessionResult is not Result<SessionState, SessionStoreError>.Ok { Value: var session })
-        {
-            return;
-        }
-
-        if (!string.IsNullOrEmpty(envScenario))
-        {
-            DeviceName? envTarget = null;
-            if (!string.IsNullOrEmpty(envScenarioFor))
-            {
-                if (
-                    DeviceName.From(envScenarioFor) is Result<DeviceName, DeviceError>.Ok
-                    {
-                        Value: var parsed
-                    }
-                )
-                {
-                    envTarget = parsed;
-                }
-                else
-                {
-                    Log.Logger.Warning(
-                        "ignoring invalid IVICLI_SCENARIO_FOR value {Raw}",
-                        envScenarioFor
-                    );
-                }
-            }
-            envTarget ??= session.CurrentDevice;
-
-            if (envTarget is null)
-            {
-                Log.Logger.Warning(
-                    "IVICLI_SCENARIO={Name} ignored: no target device (set IVICLI_SCENARIO_FOR=<device> or run `ivicli visa use <device>` first)",
-                    envScenario
-                );
-            }
-            else if (
-                ScenarioName.From(envScenario)
-                is not Result<ScenarioName, ScenarioNameError>.Ok { Value: var envName }
-            )
-            {
-                Log.Logger.Warning("ignoring invalid IVICLI_SCENARIO value {Raw}", envScenario);
-            }
-            else
-            {
-                await ActivateOne(store, fake, envTarget, envName, ct);
-                // Persist the env-var activation into the session. The live
-                // scenario-binding refresher treats the session as the source
-                // of truth and deactivates any running binding the session no
-                // longer names; without this write it would tear down an
-                // env-activated scenario (e.g. the mock container's
-                // IVICLI_SCENARIO) on the first request. Mirrors what
-                // `mock scenario activate` records.
-                var bound = session.BindScenario(envTarget, envName);
-                var saved = await sessionStore.SaveAsync(bound, ct);
-                if (saved is Result<Unit, SessionStoreError>.Error { Err: var saveError })
-                {
-                    Log.Logger.Write(
-                        Logging.SerilogConfiguration.ToLogEventLevel(saveError.Severity),
-                        saveError.Cause,
-                        saveError.Message,
-                        saveError.LogArgs.ToArray()
-                    );
-                    Log.Logger.Warning(
-                        "scenario binding {Scenario} -> {Device} was not persisted; a gateway session refresh may deactivate it",
-                        envName.Value,
-                        envTarget.Value
-                    );
-                }
-            }
-        }
-
-        foreach (var (device, scenarioName) in session.DeviceScenarios)
-        {
-            await ActivateOne(store, fake, device, scenarioName, ct);
-        }
-    }
-
-    private static async Task ActivateOne(
-        IScenarioStore store,
-        FakeBackend fake,
-        DeviceName device,
-        ScenarioName name,
-        CancellationToken ct
-    )
-    {
-        var loadResult = await store.LoadAsync(name, ct);
-        if (loadResult is not Result<MockScenario, ScenarioStoreError>.Ok { Value: var scenario })
-        {
-            Log.Logger.Warning(
-                "could not load active scenario {Name} for device {Device}: ignored",
-                name.Value,
-                device.Value
-            );
-            return;
-        }
-        fake.ActivateScenario(scenario, device);
     }
 
     private static LogEventLevel ResolveVerbosity(string[] args, out bool quiet)

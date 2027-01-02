@@ -6,6 +6,26 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING: a device whose simulation cannot be read is no longer connected
+  to its instrument.** Until now `ivicli` printed at most a warning and sent
+  the command to the real address. Commands now fail with exit code 4 when
+  the bound scenario is missing or damaged, when `session.json` is damaged or
+  empty, or when `IVICLI_SCENARIO` names no scenario or no registered device
+  to apply to; `visa status` shows the device offline. HiSLIP devices and
+  devices a plugin takes connect as before, because a scenario never answers
+  for them on the client side. The error says what to repair; `ivicli mock scenario deactivate
+  --for <device>` clears a binding, so that the instrument is used again.
+- **BREAKING: `mock scenario remove` refuses a scenario a device is bound
+  to.** It lists the devices and the command that frees each one. A script
+  that removes a scenario to recreate it must deactivate it first.
+
+### Fixed
+
+- **The failure `visa status` shows is complete.** It printed placeholders
+  such as `{Elapsed}` instead of the values.
+
 ## [0.6.0] — 2027-01-01
 
 This release closes three weaknesses in the Management API's tokens; read

@@ -27,6 +27,7 @@ public sealed class DefaultBackendFactory : IBackendFactory
     private readonly IIviBackend? _serialBackend;
     private readonly IIviBackend? _asrlBoardBackend;
     private readonly IIviBackend _fallbackBackend;
+    private readonly SimulationRefusals? _refusals;
 
     /// <summary>
     /// Creates a factory with the supplied per-transport implementations.
@@ -44,6 +45,11 @@ public sealed class DefaultBackendFactory : IBackendFactory
     /// The backend that looks an <c>ASRL&lt;board&gt;::INSTR</c> board up in the
     /// machine's <c>[[asrl]]</c> table (ADR 0055 §3).
     /// </param>
+    /// <param name="refusals">
+    /// The devices whose simulation cannot be read. Where a scenario would
+    /// have answered for such a device, it fails with
+    /// <see cref="SimulationUnreadable"/> and its instrument is not reached.
+    /// </param>
     public DefaultBackendFactory(
         IIviBackend fallbackBackend,
         IIviBackend? localBackend = null,
@@ -51,7 +57,8 @@ public sealed class DefaultBackendFactory : IBackendFactory
         IIviBackend? socketBackend = null,
         IIviBackend? vxi11Backend = null,
         IIviBackend? serialBackend = null,
-        IIviBackend? asrlBoardBackend = null
+        IIviBackend? asrlBoardBackend = null,
+        SimulationRefusals? refusals = null
     )
     {
         _fallbackBackend = fallbackBackend;
@@ -61,6 +68,7 @@ public sealed class DefaultBackendFactory : IBackendFactory
         _vxi11Backend = vxi11Backend;
         _serialBackend = serialBackend;
         _asrlBoardBackend = asrlBoardBackend;
+        _refusals = refusals;
     }
 
     /// <inheritdoc/>
@@ -93,7 +101,9 @@ public sealed class DefaultBackendFactory : IBackendFactory
         {
             return hasActiveScenario
                 ? Result.Success<IIviBackend, BackendError>(_fallbackBackend)
-                : Result.Failure<IIviBackend, BackendError>(new NoScenarioBound(device.Name));
+                : Result.Failure<IIviBackend, BackendError>(
+                    _refusals?.For(device) as BackendError ?? new NoScenarioBound(device.Name)
+                );
         }
 
         IIviBackend? backend = device.Resource switch
@@ -117,6 +127,18 @@ public sealed class DefaultBackendFactory : IBackendFactory
             // than answering from the Fake backend (ADR 0055 §2).
             _ => null,
         };
+
+        var scenarioWouldAnswer =
+            device.Resource is not VisaResource.Tcpip tcpip || !LooksLikeHislip(tcpip);
+        if (
+            scenarioWouldAnswer
+            && backend is not null
+            && !ReferenceEquals(backend, _fallbackBackend)
+            && _refusals?.For(device) is { } refusal
+        )
+        {
+            return Result.Failure<IIviBackend, BackendError>(refusal);
+        }
 
         return backend is null
             ? Result.Failure<IIviBackend, BackendError>(new UnsupportedTransport(device.Name))

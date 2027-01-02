@@ -455,6 +455,11 @@ Lists IVI logical names.
 The `mock` namespace authors scenarios (`mock scenario`, `mock scene`,
 `mock rule`) and serves them; this section covers serving.
 
+A device whose scenario, or whose binding to one, cannot be read is not
+connected to its instrument; the command fails with the configuration exit
+code. A scenario never answers for a HiSLIP device on the client side, so such a
+device is connected. `mock scenario remove` refuses a scenario a device is bound to.
+
 ### mock serve
 
 ```bash

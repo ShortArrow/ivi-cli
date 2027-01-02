@@ -15,6 +15,16 @@ public sealed class IvicliProcess : IDisposable
     private readonly string _home = Directory.CreateTempSubdirectory("ivicli-ua-").FullName;
     private readonly List<Process> _background = [];
 
+    /// <summary>Environment variables every later command gets on top of the isolated ones.</summary>
+    public Dictionary<string, string> Environment { get; } = [];
+
+    /// <summary>The file that says which device is bound to which scenario.</summary>
+    public string SessionFile => Path.Combine(_home, "config", "session.json");
+
+    /// <summary>The file of the scenario <paramref name="name"/>.</summary>
+    public string ScenarioFile(string name) =>
+        Path.Combine(_home, "config", "scenarios", name + ".toml");
+
     /// <summary>The result of one command: exit code and the two streams.</summary>
     public sealed record Outcome(int ExitCode, string Stdout, string Stderr);
 
@@ -94,6 +104,10 @@ public sealed class IvicliProcess : IDisposable
         info.Environment["IVICLI_AUTH_DIR"] = Path.Combine(_home, "auth");
         info.Environment["IVICLI_AUDIT_DIR"] = Path.Combine(_home, "audit");
         info.Environment["IVICLI_PLUGINS_DIR"] = Path.Combine(_home, "plugins");
+        foreach (var (key, value) in Environment)
+        {
+            info.Environment[key] = value;
+        }
         return Process.Start(info) ?? throw new InvalidOperationException("ivicli did not start.");
     }
 

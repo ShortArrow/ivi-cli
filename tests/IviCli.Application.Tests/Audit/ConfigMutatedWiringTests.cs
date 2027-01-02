@@ -313,7 +313,13 @@ public sealed class ConfigMutatedWiringTests
     {
         var name = ScenarioName.From("demo").ShouldBeOk();
         var store = new FakeScenarioStore(new[] { MockScenario.Empty(name) });
-        var handler = new RemoveScenarioCommandHandler(store, audit, subject);
+        var handler = new RemoveScenarioCommandHandler(
+            store,
+            new FakeSessionStore(),
+            new FakeConfigStore(),
+            audit,
+            subject
+        );
         var result = await handler.HandleAsync(new RemoveScenarioCommand("demo"), default);
         result.ShouldBeOk();
     }

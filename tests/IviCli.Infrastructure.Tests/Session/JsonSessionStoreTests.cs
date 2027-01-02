@@ -27,6 +27,24 @@ public class JsonSessionStoreTests
         result.ShouldBeOk().ShouldBe(SessionState.Empty);
     }
 
+    /// <summary>
+    /// A session cut off by a crash must not read as "nothing is simulated":
+    /// the devices it named would then reach their instruments.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("  \n")]
+    [InlineData("null")]
+    public async Task A_session_file_without_a_session_is_a_failure(string content)
+    {
+        var fs = new MockFileSystem();
+        fs.AddFile(Path, new MockFileData(content));
+
+        var result = await new JsonSessionStore(fs, Path).LoadAsync(CancellationToken.None);
+
+        result.ShouldBeError().ShouldBeOfType<SessionStoreParseFailure>();
+    }
+
     [Fact]
     public async Task SaveThenLoad_RoundtripsCurrentDevice()
     {
