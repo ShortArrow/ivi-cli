@@ -57,7 +57,7 @@ public static class InfrastructureServiceCollectionExtensions
         ));
         services.AddSingleton<ISessionStore>(sp => new JsonSessionStore(
             sp.GetRequiredService<IFileSystem>(),
-            sessionPath ?? DeriveDefaultSessionPath(configPath)
+            sessionPath ?? SessionPathBeside(configPath)
         ));
         services.AddSingleton<ITrafficWriter>(NullTrafficWriter.Instance);
         services.AddSingleton<INdjsonTrafficReader>(sp => new Capture.NdjsonTrafficReader(
@@ -66,7 +66,8 @@ public static class InfrastructureServiceCollectionExtensions
         return services;
     }
 
-    private static string DeriveDefaultSessionPath(string configPath)
+    /// <summary>The session file used with <paramref name="configPath"/> when none is named.</summary>
+    public static string SessionPathBeside(string configPath)
     {
         var directory = Path.GetDirectoryName(configPath) ?? ".";
         return Path.Combine(directory, "session.json");

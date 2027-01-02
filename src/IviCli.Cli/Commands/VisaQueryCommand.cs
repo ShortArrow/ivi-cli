@@ -71,7 +71,7 @@ public static class VisaQueryCommand
             QueryDeviceInvalidName or QueryDeviceInvalidScpi or QueryDeviceNoTarget =>
                 ExitCodeMapper.UsageError,
             QueryDeviceUnknown => ExitCodeMapper.DeviceError,
-            QueryDeviceTransportFailure => ExitCodeMapper.TransportError,
+            QueryDeviceTransportFailure t => TransportFailureMessage.ExitCodeFor(t.Inner),
             QueryDeviceConfigFailure or QueryDeviceSessionFailure =>
                 ExitCodeMapper.ConfigurationError,
             _ => ExitCodeMapper.GenericFailure,

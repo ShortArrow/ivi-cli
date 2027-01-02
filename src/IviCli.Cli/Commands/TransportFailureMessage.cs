@@ -15,10 +15,28 @@ public static class TransportFailureMessage
     /// <param name="operation">The operation, such as <c>query</c>.</param>
     /// <param name="inner">The backend's error.</param>
     public static string For(string operation, BackendError inner) =>
-        inner is TransportDisconnected { Reason: { } raw }
-        && TrimTrailingFiller(raw) is { Length: > 0 } reason
-            ? $"error: transport failure during {operation}: {DisplayText.Clip(reason)}."
-            : $"error: transport failure during {operation}.";
+        NotConnected(inner)
+        ?? (
+            inner is TransportDisconnected { Reason: { } raw }
+            && TrimTrailingFiller(raw) is { Length: > 0 } reason
+                ? $"error: transport failure during {operation}: {DisplayText.Clip(reason)}."
+                : $"error: transport failure during {operation}."
+        );
+
+    /// <summary>
+    /// The console line for a device that was not connected because its
+    /// simulation could not be read, or null for any other error.
+    /// </summary>
+    public static string? NotConnected(BackendError inner) =>
+        inner is SimulationUnreadable u
+            ? $"error: {u.DeviceName.Value} was not connected to {u.Resource.ToCanonical()}: {u.Doubt.Cause}. {u.Doubt.Remedy}."
+            : null;
+
+    /// <summary>The exit code for a backend's error.</summary>
+    public static int ExitCodeFor(BackendError inner) =>
+        inner is SimulationUnreadable
+            ? ExitCodeMapper.ConfigurationError
+            : ExitCodeMapper.TransportError;
 
     private static string TrimTrailingFiller(string text)
     {

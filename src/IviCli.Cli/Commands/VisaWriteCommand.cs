@@ -60,7 +60,7 @@ public static class VisaWriteCommand
             WriteDeviceInvalidName or WriteDeviceInvalidScpi or WriteDeviceNoTarget =>
                 ExitCodeMapper.UsageError,
             WriteDeviceUnknown => ExitCodeMapper.DeviceError,
-            WriteDeviceTransportFailure => ExitCodeMapper.TransportError,
+            WriteDeviceTransportFailure t => TransportFailureMessage.ExitCodeFor(t.Inner),
             WriteDeviceConfigFailure or WriteDeviceSessionFailure =>
                 ExitCodeMapper.ConfigurationError,
             _ => ExitCodeMapper.GenericFailure,

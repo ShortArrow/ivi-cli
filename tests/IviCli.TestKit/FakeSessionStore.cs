@@ -1,5 +1,6 @@
 using IviCli.Application.Session;
 using IviCli.Domain;
+using IviCli.Domain.Devices;
 using IviCli.Domain.Session;
 
 namespace IviCli.TestKit;
@@ -36,6 +37,10 @@ public sealed class FakeSessionStore : ISessionStore
         }
         return Task.FromResult(Result.Success<SessionState, SessionStoreError>(_state));
     }
+
+    /// <inheritdoc/>
+    public Task<IReadOnlySet<DeviceName>> LoadSimulatedDevicesAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlySet<DeviceName>>(_state.DeviceScenarios.Keys.ToHashSet());
 
     /// <inheritdoc/>
     public Task<Result<Unit, SessionStoreError>> SaveAsync(SessionState state, CancellationToken ct)

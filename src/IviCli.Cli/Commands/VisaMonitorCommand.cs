@@ -111,7 +111,7 @@ public static class VisaMonitorCommand
             or MonitorDeviceInvalidName
             or MonitorDeviceNoTarget => ExitCodeMapper.UsageError,
             MonitorDeviceUnknown => ExitCodeMapper.DeviceError,
-            MonitorDeviceTransportFailure => ExitCodeMapper.TransportError,
+            MonitorDeviceTransportFailure t => TransportFailureMessage.ExitCodeFor(t.Inner),
             MonitorDeviceStoreFailure => ExitCodeMapper.ConfigurationError,
             _ => ExitCodeMapper.GenericFailure,
         };
@@ -126,7 +126,7 @@ public static class VisaMonitorCommand
             MonitorDeviceNoTarget =>
                 "error: no current device. Use `visa use <name>` first or pass --device.",
             MonitorDeviceUnknown u => $"error: no device named '{u.Name.Value}'.",
-            MonitorDeviceTransportFailure => "error: transport failure during monitor.",
+            MonitorDeviceTransportFailure t => TransportFailureMessage.For("monitor", t.Inner),
             MonitorDeviceStoreFailure => "error: configuration storage failed.",
             _ => "error: monitor failed.",
         };

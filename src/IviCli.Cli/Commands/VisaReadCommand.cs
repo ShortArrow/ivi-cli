@@ -59,7 +59,7 @@ public static class VisaReadCommand
         {
             ReadDeviceInvalidName or ReadDeviceNoTarget => ExitCodeMapper.UsageError,
             ReadDeviceUnknown => ExitCodeMapper.DeviceError,
-            ReadDeviceTransportFailure => ExitCodeMapper.TransportError,
+            ReadDeviceTransportFailure t => TransportFailureMessage.ExitCodeFor(t.Inner),
             ReadDeviceConfigFailure or ReadDeviceSessionFailure =>
                 ExitCodeMapper.ConfigurationError,
             _ => ExitCodeMapper.GenericFailure,

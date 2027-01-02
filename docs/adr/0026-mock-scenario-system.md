@@ -439,8 +439,8 @@ the user re-activates explicitly under the new shape.
 
 **Environment variable.** `IVICLI_SCENARIO` binds the named
 scenario to the current device on startup, mirroring the CLI
-default. Without a current device the variable logs a warning
-and is ignored.
+default. §18 says what happens when it names no usable scenario or
+device.
 
 Tracked in [issue #36](https://github.com/ShortArrow/ivi-cli/issues/36).
 
@@ -488,3 +488,68 @@ behaving identically for the same `activate`.
 **Cost.** The refresh re-reads the session store on every operation. For a
 mock's request rate this is negligible, and it buys a restart-free operator
 loop; a higher-throughput path would cache and invalidate instead.
+
+### 18. A simulation that cannot be read never falls through to the instrument
+
+A device bound to a scenario used to reach its instrument when the scenario
+was missing or damaged, when `session.json` could not be read, or when
+`IVICLI_SCENARIO` named nothing usable. `ivicli` printed at most a warning,
+so a command meant for the simulation reached hardware.
+
+**Decision.** When a simulation is asked for by naming a device, and cannot be
+read, that device is not connected. No other device is stopped: simulating one
+instrument does not take the others away.
+
+- A device bound to a scenario that cannot be loaded is refused. So is the
+  device `IVICLI_SCENARIO` applies to when it names no loadable scenario.
+- Saving the session also writes the names of the devices that have a scenario
+  to `session.simulated.txt` beside it. While `session.json` exists and cannot
+  be read, or is empty, the devices named there are refused and the others
+  connect, with a warning. A missing `session.json` means, as before, that it
+  simulates nothing; deleting it under a running gateway therefore clears the
+  bindings it held, one that `IVICLI_SCENARIO` recorded there included.
+- When neither file tells, every device connects, with a warning. That is also
+  the case after an upgrade until the session is saved again. A device that was
+  simulated then reaches its instrument; stopping every instrument because one
+  of them may have been simulated was the worse failure.
+- `IVICLI_SCENARIO` that names no registered device to apply to
+  (`IVICLI_SCENARIO_FOR` is invalid or names an unknown device, or is unset
+  with no registered current device) logs a warning and simulates no
+  registered device. The current device is not known either while
+  `session.json` cannot be read, so set `IVICLI_SCENARIO_FOR` as well.
+- A gateway that could not save the scenario of `IVICLI_SCENARIO` in the
+  session keeps it until a scenario is activated for the device or the gateway
+  is restarted; `deactivate` does not reach it.
+
+`session.simulated.txt` holds device names, which `config.toml` holds too, and
+is created like it, not for the user alone: a gateway under another account
+cannot read `session.json` (ADR 0017 §4). A new name is written before the
+session and a removed one after it, so a save cut short can only name a device
+too many. Deleting `session.json` by hand leaves the names until the next save.
+
+The error names the address that was not reached and what settles it. A
+command fails with the configuration exit code; `visa status` reports the
+device offline. A gateway does not open a refused device for its client, and
+its log says why. When `session.json` becomes unreadable under a running
+gateway, a device that answers from a scenario goes on doing so. A connection
+to the instrument that is open or pooled (ADR 0038) is used until it is
+dropped. The Management API reads the simulations when it starts, so it is
+restarted after a repair.
+
+`mock scenario remove` refuses while a device is bound to the scenario, and
+when the session cannot say whether one is.
+
+**Where it is decided.** The routing factory returns `SimulationUnreadable`
+when it would pick a real transport. Startup and the gateways' refresh (§17)
+share one function that records the refusal in `SimulationRefusals`. A command
+that does not connect, `deactivate` included, still runs.
+
+**Exceptions.** Under `IVICLI_MOCK_ONLY` nothing connects out, so nothing is
+refused. A scenario never answers on the client side for a HiSLIP device or
+for a device a plugin takes, so these connect as before. `IVICLI_REPLAY`
+keeps the rules of ADR 0028.
+
+**Alternatives.** A `--force` option on `remove` would repeat `deactivate`.
+Clearing the binding together with the scenario would let the next command
+reach the instrument unannounced. A warning that names the address is read
+after the command was sent.
