@@ -3,7 +3,8 @@
 # - a test name (Class.Method, the method holding an underscore) or a test
 #   class name (ending in Tests or UserActions) anywhere in the document does
 #   not exist,
-# - a test name is shortened, as in "…Method_name" or "_rest_of_a_name",
+# - a test name lacks its class or its beginning, as in "Method_name",
+#   "…Method_name" or "_rest_of_a_name",
 # - a test carrying a UserAction trait is not named on the line of the row
 #   whose ID the trait gives,
 # - two rows have the same ID, or no row was found.
@@ -25,8 +26,8 @@ awk '
       named[row, word] = 1
       if (!(word in exists)) problem(place " names " word ", which is not a test.")
     } else if (word ~ /^[A-Z][A-Za-z0-9]*(Tests|UserActions)[.][A-Za-z0-9]+$/ && word !~ /[.](cs|md)$/) {
-      problem(place " names " word ", which is not a test.")
-    } else if (word ~ /^_[A-Za-z]/ || word ~ /_/ && (before ~ /…$/ || word ~ /[.].*[.]/)) {
+      if (!(word in exists)) problem(place " names " word ", which is not a test.")
+    } else if (word ~ /^_[A-Za-z]/ || word ~ /^[A-Z][a-z0-9]*_[A-Za-z0-9_]*$/ && word ~ /[a-z]/ || word ~ /_/ && (before ~ /…$/ || word ~ /[.].*[.]/)) {
       problem(place " names " word ", which is not a full Class.Method name.")
     } else if (word ~ /^[A-Z][A-Za-z0-9]*(Tests|UserActions)$/ && !(word in classes)) {
       problem(place " names " word ", which is not a test class.")
@@ -46,9 +47,9 @@ awk '
 
   {
     row = $0
-    sub(/^[ \t>|]+/, "", row)
-    if (match(row, /^[A-Z][A-Z]-[a-z0-9-]+-[0-9]+[ \t]*[|]/)) {
-      sub(/[ \t]*[|].*/, "", row)
+    sub(/^[ \t>|*`]+/, "", row)
+    if (match(row, /^[A-Z][A-Z]-[a-z0-9-]+-[0-9]+[ \t*`]*[|]/)) {
+      sub(/[ \t*`]*[|].*/, "", row)
       if (row in rows) problem(row " is the ID of two rows.")
       rows[row] = 1
       count_rows++

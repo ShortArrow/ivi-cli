@@ -142,6 +142,20 @@ doc 'See `Program.cs`, README.md and ASP.NET; the class is in VisaQueryUserActio
 - a list item | with a pipe'
 expect "file names and other words with a dot are not tests" pass
 
+doc "$row Gone_method_name | no | |"
+expect "a method name without its class" "Gone_method_name, which is not a full"
+
+doc "$row IVICLI_CONFIG is set | no | |"
+expect "the name of an environment variable is not a test" pass
+
+doc "$row QueryHandlerTests.Works | no | |"
+tests "${all_tests[@]}" $'QueryHandlerTests.Works\t'
+expect "an existing test whose method has no underscore" pass
+tests "${all_tests[@]}"
+
+doc '| **VI-query-01** | x | `y` | z | — | no | |'
+expect "two rows with one ID, one of them in bold" "VI-query-01 is the ID of two rows"
+
 printf 'No table here.\n' >"$dir/doc.md"
 expect "a document without rows" "no row with an ID"
 

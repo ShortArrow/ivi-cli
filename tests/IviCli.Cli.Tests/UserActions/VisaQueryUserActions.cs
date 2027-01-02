@@ -23,15 +23,16 @@ public sealed class VisaQueryUserActions : IDisposable
     }
 
     /// <summary>
-    /// Given <c>silent</c>, registered first, where nothing listens, and
-    /// <c>psu1</c>, an instrument that answers <c>*IDN?</c>: only a query that
-    /// reaches <c>psu1</c> can succeed.
+    /// Given <c>psu1</c>, an instrument that answers <c>*IDN?</c>, registered
+    /// between two devices where nothing listens: only a query that reaches
+    /// <c>psu1</c> can succeed.
     /// </summary>
-    private async Task GivenPsu1AnswersAndAnotherDeviceDoesNot()
+    private async Task GivenOnlyPsu1Answers()
     {
         var port = await ServeInstrument();
         await Succeed(_ivicli, "visa", "add", "silent", "TCPIP::127.0.0.1::1::SOCKET");
         await Succeed(_ivicli, "visa", "add", "psu1", $"TCPIP::127.0.0.1::{port}::SOCKET");
+        await Succeed(_ivicli, "visa", "add", "silent-too", "TCPIP::127.0.0.1::1::SOCKET");
     }
 
     /// <summary>
@@ -83,7 +84,7 @@ public sealed class VisaQueryUserActions : IDisposable
     [Trait("UserAction", "VI-query-01")]
     public async Task An_explicit_alias_prints_the_response_and_exits_zero()
     {
-        await GivenPsu1AnswersAndAnotherDeviceDoesNot();
+        await GivenOnlyPsu1Answers();
         await Succeed(_ivicli, "visa", "use", "silent");
 
         var outcome = await _ivicli.RunAsync("visa", "query", "psu1", "*IDN?");
@@ -96,7 +97,7 @@ public sealed class VisaQueryUserActions : IDisposable
     [Trait("UserAction", "VI-query-02")]
     public async Task The_current_device_answers_a_query_with_no_alias()
     {
-        await GivenPsu1AnswersAndAnotherDeviceDoesNot();
+        await GivenOnlyPsu1Answers();
         await Succeed(_ivicli, "visa", "use", "psu1");
 
         var outcome = await _ivicli.RunAsync("visa", "query", "*IDN?");
