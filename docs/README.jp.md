@@ -251,7 +251,7 @@ flowchart LR
 - [Architecture Decision Records](adr/) — 採択済みの意思決定
 - [Domain glossary](domain-glossary.md) — ユビキタス言語カタログ
 - [規格への準拠](conformance.jp.md) — VISA・VXI-11・HiSLIP への準拠箇所、規格からの逸脱箇所、および規格に定めのない部分に対する ivi-cli 独自の定義
-- [Guides](guides/) — タスク指向の how-to。まずは [Mock a VISA instrument](guides/mock-a-visa-instrument.md)。どのコマンドが実機に届くかは [Is this device simulated or real?](guides/simulated-or-real.md) で説明しています
+- [Guides](guides/) — タスク指向の how-to。まずは [Mock a VISA instrument](guides/mock-a-visa-instrument.md)。どのコマンドが実機に届くかは [この機器は模擬か本物か](guides/simulated-or-real.jp.md) で説明しています
 - [Samples](samples/) — ハードウェアなしでテストするための **モック計測器** 一式: そのまま投入できるシナリオ + セットアップスクリプト（例: [PSU モック](samples/psu/)）
 - [Contributing](CONTRIBUTING.jp.md) — ローカル開発・ブランチ運用・hooks
 

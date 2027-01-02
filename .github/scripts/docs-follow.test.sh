@@ -103,6 +103,7 @@ expect "PRD without its mirror" fail "docs: Edit PRD" "docs/PRD.md"
 expect "README with its mirror" pass "docs: Edit README" "README.md
 docs/README.jp.md"
 expect "conformance mirror alone" fail "docs: Edit" "docs/conformance.jp.md"
+expect "simulated-or-real mirror alone" fail "docs: Edit" "docs/guides/simulated-or-real.jp.md"
 
 expect "trailer lifts the changelog rule" pass "fix: Internal retry" "src/IviCli.Cli/A.cs" \
   "fix: Internal retry

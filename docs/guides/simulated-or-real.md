@@ -31,9 +31,10 @@ Before you rely on the list, check three things:
   registered, and the device you meant stays real.
 - None of the cases under
   [When the rule does not hold](#when-the-rule-does-not-hold) applies: HiSLIP
-  and plugin devices, `IVICLI_REPLAY`, and servers that are already running.
-- `IVICLI_MOCK_ONLY` is not in the list. It simulates devices the list does
-  not show.
+  and plugin devices, `IVICLI_REPLAY`, and servers and commands that are already
+  running.
+- `IVICLI_MOCK_ONLY` is not set. While it is, devices missing from the list are
+  simulated too.
 
 `visa list` and `visa status` do not say whether a device is simulated.
 
@@ -99,11 +100,15 @@ reaches its instrument.**
 | Problem | Result for `psu1` | Fix |
 | --- | --- | --- |
 | Scenario file is missing or damaged | `visa query`, `read`, `write` and `script` fail with exit code 4; its instrument is not reached | Restore the scenario, or run `deactivate` to use the instrument |
-| `session.json` beside `config.toml` is damaged or empty | Same failure | Repair it. Or delete it, which makes every device real, and run `activate` and `visa use` again before any other command |
-| `IVICLI_SCENARIO` names no usable scenario while `IVICLI_SCENARIO_FOR=psu1` | Same failure | Correct the variable, or unset it and run `deactivate` |
-| `session.json` is damaged or empty, and `session.simulated.txt` is missing or unusable | Connects to its instrument, with a warning | Repair `session.json`, or delete it and run `activate` again |
+| `session.json` beside `config.toml` is damaged or empty | Same failure | Repair it. Or start over (below the table) |
+| `IVICLI_SCENARIO` names no usable scenario while `IVICLI_SCENARIO_FOR=psu1` | Same failure | Correct the variable. Or, to use the instrument, unset it and run `deactivate` |
+| `session.json` is damaged or empty, and `session.simulated.txt` is missing or unusable | Connects to its instrument, with a warning | Repair `session.json`, or start over |
 | `IVICLI_SCENARIO`, used in place of `activate`, has no registered device to apply to | Connects to its instrument, with a warning | Set `IVICLI_SCENARIO_FOR` to `psu1` |
-| `session.json` is deleted | Connects to its instrument, without a warning | Run `activate` again |
+| `session.json` is deleted | Connects to its instrument, without a warning | Start over |
+
+To start over, stop every running server and Management API, delete
+`session.json`, and run `activate` and `visa use` again. Deleting the file
+makes every device real until then, also for a server that is still running.
 
 `session.json` records assignments. `session.simulated.txt` lists the names of
 simulated devices.
@@ -115,8 +120,8 @@ scenario remove` refuses to remove a scenario assigned to a device.
 
 A device with a HiSLIP resource such as `...::hislip0::INSTR` always connects
 to its instrument, even with a scenario assigned. A device handled by a plugin
-also always connects. `IVICLI_MOCK_ONLY` stops a HiSLIP device. It does not
-stop a plugin from taking a device.
+also always connects. `IVICLI_MOCK_ONLY` simulates a HiSLIP device, but not
+one a plugin handles.
 
 `IVICLI_REPLAY` does not keep commands away from instruments. While it names a
 scenario that loads, even a device with a scenario assigned connects to its
@@ -125,7 +130,10 @@ only together with `IVICLI_MOCK_ONLY=1`.
 
 A running server started with `server start` keeps using an instrument after
 `activate` if it already connected that device, for new clients too. After
-`deactivate` it can go on answering from the scenario. A running Management
-API started with `api start` reads assignments when it starts. After switching
-a device in either direction, stop and start every running server and
-Management API.
+`deactivate` it can go on simulating the device, with made-up default answers
+in place of the scenario's. A running Management API started with `api start`
+reads assignments when it starts. After switching a device in either
+direction, stop and start every running server and Management API.
+
+A command that is already running, such as `visa monitor`, goes on as it
+started. Stop it before you switch.

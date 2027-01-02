@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fails a change whose documents did not follow it:
-#   - a bilingual pair (PRD, README, CONTRIBUTING, conformance) changes on
-#     one side only;
+#   - a bilingual pair (PRD, README, CONTRIBUTING, conformance, the guide
+#     simulated-or-real) changes on one side only;
 #   - a feat, fix, perf or breaking change to src/ leaves docs/CHANGELOG.md
 #     alone;
 #   - docs/cli-reference.md changes, or a test's pinned output loses a line,
