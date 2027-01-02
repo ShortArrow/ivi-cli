@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using Shouldly;
 
 namespace IviCli.Cli.Tests.UserActions;
@@ -21,8 +23,11 @@ public sealed class MockScenarioRemoveUserActions : IDisposable
     /// </summary>
     [Fact]
     [Trait("UserAction", "MK-sremove-05")]
-    public async Task Today_a_scenario_in_use_is_removed_and_its_device_loses_the_mock()
+    public async Task Today_a_scenario_in_use_is_removed_and_the_next_query_goes_to_the_instrument()
     {
+        using var instrument = new TcpListener(IPAddress.Loopback, 0);
+        instrument.Start();
+        var port = ((IPEndPoint)instrument.LocalEndpoint).Port;
         await Succeed("mock", "scenario", "create", "demo", "--idn", Idn, "--initial", "idle");
         await Succeed(
             "mock",
@@ -36,9 +41,10 @@ public sealed class MockScenarioRemoveUserActions : IDisposable
             "--respond",
             Idn
         );
-        await Succeed("visa", "add", "psu1", "TCPIP::127.0.0.1::1::SOCKET");
+        await Succeed("visa", "add", "psu1", $"TCPIP::127.0.0.1::{port}::SOCKET");
         await Succeed("mock", "scenario", "activate", "demo", "--for", "psu1");
         (await Succeed("visa", "query", "psu1", "*IDN?")).Stdout.TrimEnd().ShouldBe(Idn);
+        instrument.Pending().ShouldBeFalse();
 
         var removal = await Succeed("mock", "scenario", "remove", "demo");
 
@@ -47,7 +53,8 @@ public sealed class MockScenarioRemoveUserActions : IDisposable
         (await _ivicli.RunAsync("mock", "scenario", "show", "demo")).Stderr.ShouldContain(
             "scenario 'demo' not found"
         );
-        (await _ivicli.RunAsync("visa", "query", "psu1", "*IDN?")).ExitCode.ShouldNotBe(0);
+        await _ivicli.RunAsync("visa", "query", "psu1", "*IDN?");
+        instrument.Pending().ShouldBeTrue();
     }
 
     private async Task<IvicliProcess.Outcome> Succeed(params string[] args)
