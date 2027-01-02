@@ -24,12 +24,12 @@ can be moved with the setting in the last column.
 | Management API tokens (`api-tokens.toml`): id, SHA-256 hash, label, creation time, last-use time, scopes, expiry | `%LOCALAPPDATA%\ivi-cli\auth\` | `$XDG_CONFIG_HOME/ivi-cli/auth/` | `IVICLI_AUTH_DIR` |
 | Audit log (`audit.ndjson`) | `%LOCALAPPDATA%\ivi-cli\audit\` | `$XDG_CONFIG_HOME/ivi-cli/audit/` | `IVICLI_AUDIT_DIR` or `[audit].path` |
 | Application logs (`ivi-cli-*.log`) | `%LOCALAPPDATA%\ivi-cli\logs\` | `$XDG_STATE_HOME/ivi-cli/logs/` | `IVICLI_LOG_DIR` or `--log-file` |
-| Background server process ids | `%LOCALAPPDATA%\ivi-cli\servers\` | `$XDG_STATE_HOME/ivi-cli/servers/` | `IVICLI_SERVER_STATE_DIR` |
+| Background server process ids, with the time of each record, the start of the process and, on Linux, the random id the system gives each boot | `%LOCALAPPDATA%\ivi-cli\servers\` | `$XDG_STATE_HOME/ivi-cli/servers/` | `IVICLI_SERVER_STATE_DIR` |
 | Plugins the operator installs | `%LOCALAPPDATA%\ivi-cli\plugins\` | `$XDG_CONFIG_HOME/ivi-cli/plugins/` | `IVICLI_PLUGINS_DIR` |
 | Traffic captures (opt-in) | the path set in `IVICLI_CAPTURE` | the path set in `IVICLI_CAPTURE` | none |
 
 On macOS, application logs go to `~/Library/Logs/ivi-cli/`, and server
-process ids go to `~/Library/Application Support/ivi-cli/servers/`. All other
+process records go to `~/Library/Application Support/ivi-cli/servers/`. All other
 files use the locations in the Linux column.
 
 ### Management API tokens
