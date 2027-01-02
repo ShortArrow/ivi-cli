@@ -1009,8 +1009,8 @@ Phase 3 (operator-facing automation):
 * mock scenario record — append observed query/write traffic into a
   scenario file for later playback.
 * mock scenario import — convert an NDJSON capture (IVICLI_CAPTURE
-  output) into a stored MockScenario so the existing IVICLI_REPLAY
-  machinery can serve it.
+  output) into a stored MockScenario that `mock scenario activate` can
+  assign to a device.
 * mock received — read back the SCPI writes a device received from an
   IVICLI_CAPTURE traffic log, so a test that drives the mock through its
   own VISA stack can confirm out-of-band which writes actually arrived.
