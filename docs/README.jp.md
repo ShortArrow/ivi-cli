@@ -69,9 +69,11 @@ ivicli visa use psu1
 ivicli visa query "*IDN?"
 ivicli visa write "OUTP ON"
 
-# 3. 記録済みのシナリオに応答させ、そのあと実機に戻す
-ivicli mock scenario activate psu1-smoke --for psu1
-ivicli visa query "*IDN?"
+# 3. 実機からシナリオを記録し、シナリオに応答させ、そのあと実機に戻す
+echo '*IDN?' > smoke.scpi
+ivicli mock scenario record psu1-smoke --from-script smoke.scpi
+ivicli mock scenario activate psu1-smoke --for psu1 &&
+  ivicli visa query "*IDN?"
 ivicli mock scenario deactivate --for psu1
 
 # 4. 登録したすべての計測器をライブ表示で監視（Ctrl+C で終了）

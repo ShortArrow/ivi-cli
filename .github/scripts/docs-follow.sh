@@ -32,7 +32,8 @@ readonly pinned_tests=':(glob)tests/**/*FormatterTests.cs'
 readonly pairs="docs/PRD.md docs/PRD.jp.md
 README.md docs/README.jp.md
 docs/CONTRIBUTING.md docs/CONTRIBUTING.jp.md
-docs/conformance.md docs/conformance.jp.md"
+docs/conformance.md docs/conformance.jp.md
+docs/guides/simulated-or-real.md docs/guides/simulated-or-real.jp.md"
 readonly privacy_policy=docs/privacy-policy.md
 # Files that decide where data is stored, what is on by default, or what is
 # sent; docs/privacy-policy.md states each of these as a promise to users.

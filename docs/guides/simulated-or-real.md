@@ -1,8 +1,11 @@
 # Is this device simulated or real?
 
+**English** | [日本語](simulated-or-real.jp.md)
+
 A device with a scenario assigned to it is simulated. A device without one is
-real. Each device is separate: simulating `psu1` changes nothing for `psu2`.
-A scenario is a file of requests and answers.
+real. Each device is separate: simulating `psu1` changes nothing for `psu2`. A
+scenario is a file of requests and answers. The exceptions are under [When the
+rule does not hold](#when-the-rule-does-not-hold).
 
 ## How to tell which it is
 
@@ -15,17 +18,24 @@ ivicli mock scenario list-active
 The command prints lines such as:
 
 ```text
-psu1 -> demo
+psu1 -> demo *
 ```
 
-A device missing from this list is real, and one in it is simulated. With no
-assignments, the command prints `(no active scenarios)`. Use `--json` for JSON
-output.
+A device missing from this list is real, and one in it is simulated. The `*`
+marks the current device. With no assignments, the command prints `(no active
+scenarios)`. Use `--json` for JSON output.
 
-`visa list` and `visa status` do not say whether a device is simulated. The
-active-scenario list shows assignments. It does not reflect
-`IVICLI_MOCK_ONLY`. HiSLIP and plugin devices connect even when they
-are listed: see [When the rule does not hold](#when-the-rule-does-not-hold).
+Before you rely on the list, check three things:
+
+- The name is spelled as in `visa list`. `activate` accepts a name that is not
+  registered, and the device you meant stays real.
+- None of the cases under
+  [When the rule does not hold](#when-the-rule-does-not-hold) applies: HiSLIP
+  and plugin devices, `IVICLI_REPLAY`, and servers that are already running.
+- `IVICLI_MOCK_ONLY` is not in the list. It simulates devices the list does
+  not show.
+
+`visa list` and `visa status` do not say whether a device is simulated.
 
 ## How to switch
 
@@ -42,18 +52,21 @@ its instrument:
 ivicli mock scenario deactivate --for psu1
 ```
 
-The next command goes to the instrument. Without `--for`, both commands act
-on the current device selected by `visa use`.
+The next command goes to the instrument, unless `IVICLI_SCENARIO` or
+`IVICLI_MOCK_ONLY` is still set. Without `--for`, both commands act on the
+current device selected by `visa use`.
 
 You can assign a scenario when a command starts:
 
 ```sh
-IVICLI_SCENARIO=demo IVICLI_SCENARIO_FOR=psu1 ivicli visa query '*IDN?'
+IVICLI_SCENARIO=demo IVICLI_SCENARIO_FOR=psu1 ivicli visa query psu1 '*IDN?'
 ```
 
 This has the same effect as `activate`, and the assignment remains after the
-variables are unset. Run `deactivate` too. Without `IVICLI_SCENARIO_FOR`, it
-applies to the current device.
+variables are unset. Run `deactivate` too. Always set `IVICLI_SCENARIO_FOR`.
+Without it the scenario goes to the current device, even when the command
+names another one; the named device then connects to its instrument, without a
+warning.
 
 Set `IVICLI_MOCK_ONLY=1` for commands that must not reach any instrument:
 
@@ -61,16 +74,21 @@ Set `IVICLI_MOCK_ONLY=1` for commands that must not reach any instrument:
 IVICLI_MOCK_ONLY=1 ivicli visa query '*IDN?'
 ```
 
-It simulates every device for those commands, including HiSLIP devices, and
-nothing connects out. A device without a scenario gives made-up default
-answers. This does not change assignments. The mock container sets it.
+**Only `1` and `true` work.** Any other value, such as `yes` or `on`, is
+ignored without a warning, and commands reach the instruments.
+
+It simulates every registered device for those commands, including HiSLIP
+devices, except a device handled by a plugin. `visa scan` ignores it and still
+looks for instruments on the network. A device without a scenario gives
+made-up default answers. This does not change assignments. The mock container
+sets it.
 
 `ivicli mock serve` creates a device with no instrument behind it. That device
 can never reach an instrument.
 
-To write and serve a scenario, see
-[Mock a VISA instrument](mock-a-visa-instrument.md). For the reasons, see
-[ADR 0026 §18](../adr/0026-mock-scenario-system.md).
+To write and serve a scenario, see [Mock a VISA
+instrument](mock-a-visa-instrument.md). For the reasons, see [ADR 0026
+§18](../adr/0026-mock-scenario-system.md).
 
 ## What happens when a simulation is broken
 
@@ -80,33 +98,34 @@ reaches its instrument.**
 
 | Problem | Result for `psu1` | Fix |
 | --- | --- | --- |
-| Scenario file is missing or damaged | Fails with exit code 4; its instrument is not reached | Restore the scenario, or run `deactivate` to use the instrument |
-| `session.json` beside `config.toml` is damaged or empty | Same failure | Repair it, or delete it; deletion clears every assignment and the current device |
+| Scenario file is missing or damaged | `visa query`, `read`, `write` and `script` fail with exit code 4; its instrument is not reached | Restore the scenario, or run `deactivate` to use the instrument |
+| `session.json` beside `config.toml` is damaged or empty | Same failure | Repair it. Or delete it, which makes every device real, and run `activate` and `visa use` again before any other command |
 | `IVICLI_SCENARIO` names no usable scenario while `IVICLI_SCENARIO_FOR=psu1` | Same failure | Correct the variable, or unset it and run `deactivate` |
-| Both `session.json` and `session.simulated.txt` are unusable | Connects to its instrument, with a warning | Repair `session.json`, or delete it and run `activate` again |
+| `session.json` is damaged or empty, and `session.simulated.txt` is missing or unusable | Connects to its instrument, with a warning | Repair `session.json`, or delete it and run `activate` again |
 | `IVICLI_SCENARIO`, used in place of `activate`, has no registered device to apply to | Connects to its instrument, with a warning | Set `IVICLI_SCENARIO_FOR` to `psu1` |
 | `session.json` is deleted | Connects to its instrument, without a warning | Run `activate` again |
 
-`session.json` records assignments. `session.simulated.txt` lists the names
-of simulated devices.
+`session.json` records assignments. `session.simulated.txt` lists the names of
+simulated devices.
 
-The error names the address that was not reached and how to settle it.
-`mock scenario remove` refuses to remove a scenario assigned to a device.
+The error names the address that was not reached and how to settle it. `mock
+scenario remove` refuses to remove a scenario assigned to a device.
 
 ## When the rule does not hold
 
 A device with a HiSLIP resource such as `...::hislip0::INSTR` always connects
-to its instrument, even with a scenario assigned. A device handled by a
-plugin also always connects. `IVICLI_MOCK_ONLY` stops a HiSLIP device. It does
-not stop a plugin from taking a device.
+to its instrument, even with a scenario assigned. A device handled by a plugin
+also always connects. `IVICLI_MOCK_ONLY` stops a HiSLIP device. It does not
+stop a plugin from taking a device.
 
-`IVICLI_REPLAY` does not keep commands away from instruments. While it is set,
-even a device with a scenario assigned connects to its instrument. Assign the
-scenario with `activate` instead. Replay answers only together with
-`IVICLI_MOCK_ONLY=1`.
+`IVICLI_REPLAY` does not keep commands away from instruments. While it names a
+scenario that loads, even a device with a scenario assigned connects to its
+instrument. Unset it, and assign the scenario with `activate`. Replay answers
+only together with `IVICLI_MOCK_ONLY=1`.
 
 A running server started with `server start` keeps using an instrument after
-`activate` if it already connected that device. This also applies to new
-clients until its idle connection is dropped. A running Management API started
-with `api start` reads assignments when it starts. Stop and start both
-after switching a real device to simulated.
+`activate` if it already connected that device, for new clients too. After
+`deactivate` it can go on answering from the scenario. A running Management
+API started with `api start` reads assignments when it starts. After switching
+a device in either direction, stop and start every running server and
+Management API.

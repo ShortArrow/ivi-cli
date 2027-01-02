@@ -59,9 +59,11 @@ ivicli visa use psu1
 ivicli visa query "*IDN?"
 ivicli visa write "OUTP ON"
 
-# 3. Answer from a recorded scenario, then go back to the instrument
-ivicli mock scenario activate psu1-smoke --for psu1
-ivicli visa query "*IDN?"
+# 3. Record a scenario from it, answer from the scenario, then go back to the instrument
+echo '*IDN?' > smoke.scpi
+ivicli mock scenario record psu1-smoke --from-script smoke.scpi
+ivicli mock scenario activate psu1-smoke --for psu1 &&
+  ivicli visa query "*IDN?"
 ivicli mock scenario deactivate --for psu1
 
 # 4. Watch every registered instrument live (Ctrl+C to exit)

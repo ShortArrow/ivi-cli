@@ -423,8 +423,8 @@ This holds when the device already answers from a scenario. When the server has
 connected the device to its instrument, it goes on using the instrument after
 `activate`: restart the server.
 
-For the same reason, a running server does not see edits to the scenario it
-already serves: a rule added to it, or `unmatched = "fail"` written into its
+Because an unchanged binding is not loaded again, a running server does not see
+edits to the scenario it already serves: a rule added to it, or `unmatched = "fail"` written into its
 file, takes effect when the server restarts.
 
 ---
