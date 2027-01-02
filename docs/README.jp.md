@@ -34,7 +34,7 @@
 - **ハードウェアなしでテスト**
   - **モック計測器を動かす。** `Fake` バックエンドは、*シナリオ*に従って SCPI に応答します。シナリオは `query → response` ルールの集合です。各ルールには、サービスリクエストを発生させるステータスバイトも指定できます。`ivicli` や自作の VISA アプリは、実機を使わずにモックと通信できます。
   - **モックを USB 経由で接続する。** `usbip` ゲートウェイは、シナリオを設定したデバイスを USB/IP で公開します。usbip-win2（Windows）や `vhci-hcd`（Linux）で接続すると、ホストの USB スタックとベンダー製の VISA は、そのデバイスを USBTMC 計測器（`USB0::0x1209::0x0001::<device>::INSTR`）として認識します。CDC-ACM プロファイルなら普通の COM ポートです。
-  - **記録と再生。** 実機とのセッション（`IVICLI_CAPTURE=<path>`）または SCPI スクリプトの実行内容（`mock scenario record --from-script foo.scpi`）をシナリオに記録できます。`IVICLI_REPLAY=<scenario>` でシナリオを決定論的に再生できます。このため、回帰テストに実機は不要です。
+  - **記録と再生。** 実機とのセッション（`IVICLI_CAPTURE=<path>`）または SCPI スクリプトの実行内容（`mock scenario record --from-script foo.scpi`）をシナリオに記録できます。`mock scenario activate <scenario> --for <device>` を実行すると、機器の代わりにシナリオが応答します。このため、回帰テストに実機は不要です。
   - **SCPI スクリプトの実行と Lint。** `visa script foo.scpi` は、現在の機器に対して `.scpi` ファイル（[SCPI](https://www.ivifoundation.org/downloads/SCPI/scpi-99.pdf) コマンドと ivi-cli 独自のインラインアサーション）を実行します。`visa lint foo.scpi` は、実行前に未知の SCPI ルート（IEEE 488.2 + SCPI core）を検出します。
   - **監査向け。** `IVICLI_CAPTURE=<path>` を設定すると、すべてのバックエンド操作が NDJSON ログに逐次記録されます。記録内容は `tail -f path | jq` で後から確認できます。また、`ivicli mock received <device> --match ':VOLT'` を使うと、モックに実際に届いた SCPI 書き込みをアウトオブバンドで確認できます。この方法は、テストが独自の VISA スタックを介してモックを操作する場合に有効です。
 - **コントロールプレーン（HTTP / WebSocket API）**
@@ -69,8 +69,12 @@ ivicli visa use psu1
 ivicli visa query "*IDN?"
 ivicli visa write "OUTP ON"
 
-# 3. 実機を使わずに記録済みのシナリオを再生
-IVICLI_REPLAY=psu1-smoke ivicli visa query "*IDN?"
+# 3. 実機からシナリオを記録し、シナリオに応答させ、そのあと実機に戻す
+echo '*IDN?' > smoke.scpi
+ivicli mock scenario record psu1-smoke --from-script smoke.scpi
+ivicli mock scenario activate psu1-smoke --for psu1 &&
+  ivicli visa query "*IDN?"
+ivicli mock scenario deactivate --for psu1
 
 # 4. 登録したすべての計測器をライブ表示で監視（Ctrl+C で終了）
 ivicli visa watch --interval 500
@@ -247,7 +251,7 @@ flowchart LR
 - [Architecture Decision Records](adr/) — 採択済みの意思決定
 - [Domain glossary](domain-glossary.md) — ユビキタス言語カタログ
 - [規格への準拠](conformance.jp.md) — VISA・VXI-11・HiSLIP への準拠箇所、規格からの逸脱箇所、および規格に定めのない部分に対する ivi-cli 独自の定義
-- [Guides](guides/) — タスク指向の how-to。まずは [Mock a VISA instrument](guides/mock-a-visa-instrument.md)
+- [Guides](guides/) — タスク指向の how-to。まずは [Mock a VISA instrument](guides/mock-a-visa-instrument.md)。どのコマンドが実機に届くかは [この機器は模擬か本物か](guides/simulated-or-real.jp.md) で説明しています
 - [Samples](samples/) — ハードウェアなしでテストするための **モック計測器** 一式: そのまま投入できるシナリオ + セットアップスクリプト（例: [PSU モック](samples/psu/)）
 - [Contributing](CONTRIBUTING.jp.md) — ローカル開発・ブランチ運用・hooks
 

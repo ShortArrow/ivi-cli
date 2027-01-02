@@ -36,15 +36,9 @@ it changes how that device is reached: while a device has an active scenario,
 resource. `mock scenario deactivate --for dut` clears the binding, and the
 next connection to the device opens its resource again.
 
-When the scenario a device is bound to is missing or damaged, `ivicli` does
-not open the resource either: commands for the device fail, and the error
-names the scenario and the `deactivate` that clears the binding. The same
-holds when `session.json`, beside `config.toml`, cannot be read, because it
-records the bindings; `session.simulated.txt` beside it then tells which
-devices have one, and without that file every device connects. Devices without a scenario are not affected. HiSLIP
-devices and devices a plugin takes are the exception: `ivicli` always opens
-them, since a scenario never answers for them on the client side. `mock scenario remove` refuses a
-scenario a device is bound to.
+[Is this device simulated or real?](simulated-or-real.md) says how to tell
+which devices have a binding, what happens when a scenario cannot be read, and
+which devices connect in spite of a binding.
 
 The device `mock serve` registers has the resource `MOCK::INSTR`, which has
 no transport: while no scenario is bound to it, opening it fails, so a mock
@@ -425,8 +419,12 @@ unchanged binding keeps its in-flight scene, so re-running `activate` with the
 same scenario does not reset a state machine the client already advanced. This
 works identically over HiSLIP, raw SOCKET, VXI-11, and a USB/IP export.
 
-For the same reason, a running server does not see edits to the scenario it
-already serves: a rule added to it, or `unmatched = "fail"` written into its
+This holds when the device already answers from a scenario. When the server has
+connected the device to its instrument, it goes on using the instrument after
+`activate`: restart the server.
+
+Because an unchanged binding is not loaded again, a running server does not see
+edits to the scenario it already serves: a rule added to it, or `unmatched = "fail"` written into its
 file, takes effect when the server restarts.
 
 ---
@@ -506,7 +504,9 @@ it — no rules to write by hand:
 - **Record a script.** `ivicli mock scenario record <name> --from-script
   <script>` captures the SCPI of a script run directly into a scenario.
 
-Replay it deterministically anywhere with `IVICLI_REPLAY=<name>`.
+Then answer from it with `ivicli mock scenario activate <name> --for <device>`.
+Put `unmatched = "fail"` in its file to make a request it does not hold fail
+([Requests no rule matches](#requests-no-rule-matches)).
 
 ---
 

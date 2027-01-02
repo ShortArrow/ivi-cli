@@ -25,7 +25,7 @@
 - **Test without hardware**
   - **Run a mock instrument.** The `Fake` backend answers SCPI from a *scenario* — a scripted set of `query → response` rules, with a status byte a rule can raise a service request with — so `ivicli` (or your own VISA app) can talk to a stand-in with zero bench time.
   - **Plug the mock in over USB.** A `usbip` gateway exports a scenario-backed device over USB/IP; attach it with usbip-win2 (Windows) or `vhci-hcd` (Linux) and the host's own USB stack and vendor VISA see a USBTMC instrument (`USB0::0x1209::0x0001::<device>::INSTR`), or a plain COM port with the CDC-ACM profile.
-  - **Capture, then replay.** Record a live session (`IVICLI_CAPTURE=<path>`) or a SCPI script run (`mock scenario record --from-script foo.scpi`) into a scenario, then re-run it deterministically with `IVICLI_REPLAY=<scenario>` — no hardware burned on regression checks.
+  - **Capture, then replay.** Record a live session (`IVICLI_CAPTURE=<path>`) or a SCPI script run (`mock scenario record --from-script foo.scpi`) into a scenario, then answer from it with `mock scenario activate <scenario> --for <device>` — no hardware burned on regression checks.
   - **Run & lint SCPI scripts.** `visa script foo.scpi` runs a `.scpi` file — [SCPI](https://www.ivifoundation.org/downloads/SCPI/scpi-99.pdf) commands plus ivi-cli's inline assertions — against the current device; `visa lint foo.scpi` flags unknown SCPI roots (IEEE 488.2 + SCPI core) before you run it.
   - **Audit-friendly.** Set `IVICLI_CAPTURE=<path>` and every backend operation streams to an NDJSON log for post-hoc inspection — `tail -f path | jq`, or `ivicli mock received <device> --match ':VOLT'` to confirm out-of-band exactly which SCPI writes reached the mock when a test drives it through its own VISA stack.
 - **Control plane (HTTP / WebSocket API)**
@@ -59,8 +59,12 @@ ivicli visa use psu1
 ivicli visa query "*IDN?"
 ivicli visa write "OUTP ON"
 
-# 3. Replay a recorded scenario instead of hitting hardware
-IVICLI_REPLAY=psu1-smoke ivicli visa query "*IDN?"
+# 3. Record a scenario from it, answer from the scenario, then go back to the instrument
+echo '*IDN?' > smoke.scpi
+ivicli mock scenario record psu1-smoke --from-script smoke.scpi
+ivicli mock scenario activate psu1-smoke --for psu1 &&
+  ivicli visa query "*IDN?"
+ivicli mock scenario deactivate --for psu1
 
 # 4. Watch every registered instrument live (Ctrl+C to exit)
 ivicli visa watch --interval 500
@@ -237,7 +241,7 @@ The integration suite (real sockets, PyVISA interop) runs nightly on three OSes;
 - [Architecture Decision Records](docs/adr/) — every Accepted decision behind the implementation.
 - [Domain glossary](docs/domain-glossary.md) — the ubiquitous-language catalog
 - [Standards conformance](docs/conformance.md) — what ivi-cli follows in VISA, VXI-11 and HiSLIP, where it deviates, and what it defines where they are silent
-- [Guides](docs/guides/) — task-oriented how-tos, starting with [Mock a VISA instrument](docs/guides/mock-a-visa-instrument.md)
+- [Guides](docs/guides/) — task-oriented how-tos, starting with [Mock a VISA instrument](docs/guides/mock-a-visa-instrument.md); [Is this device simulated or real?](docs/guides/simulated-or-real.md) says which commands reach an instrument
 - [Samples](docs/samples/) — ready-made **mock instruments** for testing without hardware: drop-in scenarios + setup scripts (e.g. the [PSU mock](docs/samples/psu/))
 - [Contributing](docs/CONTRIBUTING.md) — local dev loop, branching, hooks
 

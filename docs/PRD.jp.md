@@ -985,8 +985,8 @@ Phase 3 (オペレータ向け自動化):
 * mock scenario record — 実行中の query/write トラフィックを、後で再生するために
   シナリオファイルに追記する。
 * mock scenario import — NDJSON キャプチャ（IVICLI_CAPTURE の出力）を
-  保存された MockScenario に変換し、既存の `IVICLI_REPLAY` の仕組みでそのまま
-  再生可能にする。
+  保存された MockScenario に変換し、`mock scenario activate` で機器に
+  指定できるようにする。
 * mock received — デバイスが受信した SCPI 書き込みを IVICLI_CAPTURE トラフィック
   ログから読み返す。テスト側の VISA スタックを通じてモックを操作する場合に、
   実際にどの書き込みが届いたかを別経路で確認できる。
