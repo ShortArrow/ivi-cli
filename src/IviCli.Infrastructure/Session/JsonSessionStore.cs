@@ -56,7 +56,7 @@ public sealed class JsonSessionStore : ISessionStore
         if (string.IsNullOrWhiteSpace(text))
         {
             return Result.Failure<SessionState, SessionStoreError>(
-                new SessionStoreParseFailure("the file is empty")
+                new SessionStoreParseFailure($"{_path}: the file is empty")
             );
         }
 
@@ -68,14 +68,14 @@ public sealed class JsonSessionStore : ISessionStore
         catch (JsonException ex)
         {
             return Result.Failure<SessionState, SessionStoreError>(
-                new SessionStoreParseFailure($"invalid JSON: {ex.Message}")
+                new SessionStoreParseFailure($"{_path}: invalid JSON: {ex.Message}")
             );
         }
 
         if (dto is null)
         {
             return Result.Failure<SessionState, SessionStoreError>(
-                new SessionStoreParseFailure("the file holds null")
+                new SessionStoreParseFailure($"{_path}: the file holds null")
             );
         }
 
@@ -86,7 +86,9 @@ public sealed class JsonSessionStore : ISessionStore
             if (nameResult is not Result<DeviceName, DeviceError>.Ok nameOk)
             {
                 return Result.Failure<SessionState, SessionStoreError>(
-                    new SessionStoreParseFailure($"invalid current_device: {dto.CurrentDevice}")
+                    new SessionStoreParseFailure(
+                        $"{_path}: invalid current_device: {dto.CurrentDevice}"
+                    )
                 );
             }
             currentDevice = nameOk.Value;
@@ -104,7 +106,9 @@ public sealed class JsonSessionStore : ISessionStore
             if (scenarioResult is not Result<ScenarioName, ScenarioNameError>.Ok scenarioOk)
             {
                 return Result.Failure<SessionState, SessionStoreError>(
-                    new SessionStoreParseFailure($"invalid active_scenario: {dto.ActiveScenario}")
+                    new SessionStoreParseFailure(
+                        $"{_path}: invalid active_scenario: {dto.ActiveScenario}"
+                    )
                 );
             }
             if (currentDevice is not null)
@@ -124,7 +128,7 @@ public sealed class JsonSessionStore : ISessionStore
                 {
                     return Result.Failure<SessionState, SessionStoreError>(
                         new SessionStoreParseFailure(
-                            $"invalid device in device_scenarios: {deviceRaw}"
+                            $"{_path}: invalid device in device_scenarios: {deviceRaw}"
                         )
                     );
                 }
@@ -135,7 +139,7 @@ public sealed class JsonSessionStore : ISessionStore
                 {
                     return Result.Failure<SessionState, SessionStoreError>(
                         new SessionStoreParseFailure(
-                            $"invalid scenario in device_scenarios: {scenarioRaw}"
+                            $"{_path}: invalid scenario in device_scenarios: {scenarioRaw}"
                         )
                     );
                 }

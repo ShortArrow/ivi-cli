@@ -14,5 +14,5 @@ public static class SessionFailureMessage
 
     /// <summary>Returns the sentences that follow the statement of the failure.</summary>
     public static string For(SessionStoreError error) =>
-        $"{IviErrorMessages.Render(error).TrimEnd('.')}. Repair, or make readable for this account, {Path}, or delete it, which clears every scenario binding and the current device";
+        $"{IviErrorMessages.Render(error).TrimEnd('.')}. Repair that file, make it readable for this account, or delete it, which clears every scenario binding and the current device";
 }

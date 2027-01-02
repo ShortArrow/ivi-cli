@@ -76,7 +76,7 @@ public sealed class SessionScenarioBindingRefresher : IScenarioBindingRefresher
             return;
         }
         _logger.LogWarning(
-            "cannot read whether device {Device} is simulated, so it is not connected: {Reason}",
+            "cannot read whether device {Device} is simulated: {Reason}",
             device.Value,
             reason
         );

@@ -42,7 +42,10 @@ public class JsonSessionStoreTests
 
         var result = await new JsonSessionStore(fs, Path).LoadAsync(CancellationToken.None);
 
-        result.ShouldBeError().ShouldBeOfType<SessionStoreParseFailure>();
+        result
+            .ShouldBeError()
+            .ShouldBeOfType<SessionStoreParseFailure>()
+            .Reason.ShouldContain(Path);
     }
 
     [Fact]
