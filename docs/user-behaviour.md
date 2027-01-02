@@ -3,7 +3,7 @@
 For every `ivicli` command and the states that change its result, the table records what a user should expect as Given / When / Then. No rows yet cover the options `--log-file`, `--fail-detail`, `--flow-control`, `--write-termination`, `-v`/`--verbose` and `-vv` as log levels, `--bind` on `mock serve`, or `--capture` on `mock received`. Command groups run without a subcommand are also not covered yet, except `visa` and `visa asrl`.
 
 - **Then** comes from [PRD.md](PRD.md), the [README](../README.md), [cli-reference.md](cli-reference.md), the [glossary](domain-glossary.md) and the ADRs. *(docs silent)* means that none of these documents states the Then; *(docs silent on ...)* names the part that none states. There the row gives what a user would reasonably expect.
-- **Pinned by** names a test that asserts the Then or part of it, or `—` if none does; a note in parentheses, where present, says that the test asserts less or the opposite.
+- **Pinned by** names a test that asserts the Then or part of it, or `—` if none does; a note in parentheses, where present, says that the test asserts less or the opposite. *(pins today's answer)* marks a test of a row that differs: it asserts what `ivicli` does now, so it fails once the Then is built.
 - **Differs** is `yes` when today's behaviour differs from the Then, `no` when it matches, and `unknown` when it was not checked. Every `yes` was seen by running `ivicli`. A `yes` remains a defect until the behaviour or the Then is corrected.
 - **Risk** marks `DATA` where the user can lose data and `UNTRUE` where the user is told something untrue.
 
@@ -348,7 +348,7 @@ Skipped: table vs JSON cannot differ on error paths (the error goes to stderr in
 | MK-sremove-02 | `demo` absent | `remove demo` | `scenario 'demo' not found`, non-zero *(docs silent on the not-found message text)* | — | no | |
 | MK-sremove-03 | `demo` removed once | `remove demo` again | not found, non-zero | — | no | |
 | MK-sremove-04 | invalid name | `remove "bad!"` | invalid name, usage exit | — | no | |
-| MK-sremove-05 | `demo` bound to device `psu1` via `activate` | `remove demo` | refused while active; file and binding kept *(docs silent on the preserved file and binding)* | — | yes | DATA, UNTRUE |
+| MK-sremove-05 | `demo` bound to device `psu1` via `activate` | `remove demo` | refused while active; file and binding kept *(docs silent on the preserved file and binding)* | MockScenarioRemoveUserActions.Today_a_scenario_in_use_is_removed_and_its_device_loses_the_mock (pins today's answer) | yes | DATA, UNTRUE |
 | MK-sremove-06 | `demo` served by `mock serve` (device `MOCK::INSTR` bound to it) | `remove demo` | refused, naming the binding / the `mock unserve` to run first *(docs silent on naming the binding and the command)* | — | yes | DATA, UNTRUE |
 | MK-sremove-07 | `demo` file damaged TOML | `remove demo` | removed (user can delete a broken scenario) *(docs silent on damaged-file handling)* | — | no | |
 | MK-sremove-08 | dir not writable | `remove demo` | storage failure, file kept, non-zero *(docs silent on the file remaining unchanged and the message)* | — | no | |
