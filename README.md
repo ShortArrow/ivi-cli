@@ -106,7 +106,7 @@ The container also answers `*IDN?`, `*RST`, `*OPC?` and `SYST:ERR?` from the sta
 
 ### 2. From your own machine
 
-So far nothing has left the container. To reach the instrument from your own machine, restart the container. The servers behind its ports read the answers when they start.
+So far nothing has left the container. To get the answer you chose from your own machine, restart the container. The servers behind its ports read the answers when they start.
 
 ```sh
 docker restart bench
