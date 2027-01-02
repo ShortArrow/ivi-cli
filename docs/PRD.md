@@ -457,8 +457,8 @@ The `mock` namespace authors scenarios (`mock scenario`, `mock scene`,
 
 A device whose scenario, or whose binding to one, cannot be read is not
 connected to its instrument; the command fails with the configuration exit
-code. A scenario never answers for a HiSLIP device on the client side, so such a
-device is connected. `mock scenario remove` refuses a scenario a device is bound to.
+code. A scenario never answers on the client side for a HiSLIP device or a
+device a plugin takes, so such a device is connected. `mock scenario remove` refuses a scenario a device is bound to.
 
 ### mock serve
 

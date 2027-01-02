@@ -57,7 +57,12 @@ public sealed class SessionScenarioBindingRefresher : IScenarioBindingRefresher
             return;
         }
         _refusals.SessionWasRead();
-        await ReconcileAsync(device.Name, session.GetActiveScenario(device.Name), ct);
+        var desired = session.GetActiveScenario(device.Name);
+        if (desired is not null)
+        {
+            _unsaved.TryRemove(device.Name, out _);
+        }
+        await ReconcileAsync(device.Name, desired, ct);
     }
 
     /// <summary>
@@ -133,7 +138,8 @@ public sealed class SessionScenarioBindingRefresher : IScenarioBindingRefresher
 
     /// <summary>
     /// Keeps <paramref name="device"/>'s scenario although the session does
-    /// not name it, for a binding that could not be saved there.
+    /// not name it, for a binding that could not be saved there. Ends when the
+    /// session binds the device.
     /// </summary>
     public void KeepWithoutSession(DeviceName device) => _unsaved[device] = 0;
 

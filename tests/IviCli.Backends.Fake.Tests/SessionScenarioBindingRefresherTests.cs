@@ -233,4 +233,22 @@ public sealed class SessionScenarioBindingRefresherTests
         await refresher.RefreshAsync(Dev(), CancellationToken.None);
         refusals.For(Dev()).ShouldBeNull();
     }
+
+    [Fact]
+    public async Task A_kept_scenario_follows_the_session_once_the_session_binds_the_device()
+    {
+        var kept = SingleRuleScenario("a", "*IDN?", "A");
+        var bound = SingleRuleScenario("b", "*IDN?", "B");
+        var backend = new FakeBackend().ActivateScenario(kept, DevName());
+        var sessions = new FakeSessionStore(SessionWith("b"));
+        var refresher = Refresher(backend, new FakeScenarioStore(new[] { kept, bound }), sessions);
+        refresher.KeepWithoutSession(DevName());
+
+        await refresher.RefreshAsync(Dev(), CancellationToken.None);
+        backend.GetActiveScenario(DevName())!.Name.ShouldBe(ScnName("b"));
+
+        await sessions.SaveAsync(SessionState.Empty, CancellationToken.None);
+        await refresher.RefreshAsync(Dev(), CancellationToken.None);
+        backend.GetActiveScenario(DevName()).ShouldBeNull();
+    }
 }

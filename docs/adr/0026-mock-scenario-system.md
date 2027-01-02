@@ -501,9 +501,11 @@ it may concern is not connected:
 
 - A device bound to a scenario that cannot be loaded is refused. So is the
   device `IVICLI_SCENARIO` applies to when it names no loadable scenario.
-- Every device is refused while `session.json` exists and cannot be read, or
-  is empty, since it says which devices are simulated. A missing file means,
-  as before, that nothing is simulated.
+- Every device the environment gives no scenario is refused while
+  `session.json` exists and cannot be read, or is empty, since it says which
+  devices are simulated. A missing file means, as before, that it simulates
+  nothing; deleting it under a running gateway therefore clears the bindings
+  it held, one that `IVICLI_SCENARIO` recorded there included.
 - Every device without a scenario of its own is refused when
   `IVICLI_SCENARIO` is set and names no registered device to apply to:
   `IVICLI_SCENARIO_FOR` is invalid or names an unknown device, or is unset
@@ -513,7 +515,8 @@ The error names the address that was not reached and what settles it. A
 command fails with the configuration exit code; `visa status` reports the
 device offline. A gateway does not open the device for its client, and its
 log says why. A gateway already serving keeps the scenario or the instrument
-it had when the file became unreadable. The Management API reads the
+it had when the file became unreadable, and a pooled connection to the
+instrument is used until the pool (ADR 0038) drops it. The Management API reads the
 simulations when it starts, so it is restarted after a repair.
 
 `mock scenario remove` refuses while a device is bound to the scenario, and
