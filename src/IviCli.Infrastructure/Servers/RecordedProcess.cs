@@ -14,8 +14,9 @@ public sealed record EndedProcess : RecordedProcessLookup;
 public sealed record RunningProcess(Process Process) : RecordedProcessLookup;
 
 /// <summary>
-/// A process with its id and the name of this program is running, but this
-/// user may not look at it, so nobody can tell whether it wrote the record.
+/// A process with its id is running that this user may not look at, and its
+/// name is that of this program or hidden too, so nobody can tell whether it
+/// wrote the record.
 /// </summary>
 public sealed record InaccessibleProcess : RecordedProcessLookup;
 
@@ -63,7 +64,7 @@ public static class RecordedProcess
         {
             // It ended meanwhile.
         }
-        catch (Win32Exception) when (HasTheNameOfThisProgram(process))
+        catch (Win32Exception) when (MayHaveTheNameOfThisProgram(process))
         {
             process.Dispose();
             return new InaccessibleProcess();
@@ -85,7 +86,7 @@ public static class RecordedProcess
             ? readStart(process) == recorded
             : process.StartTime.ToUniversalTime() <= entry.StartedAt.UtcDateTime + ClockTolerance;
 
-    private static bool HasTheNameOfThisProgram(Process process)
+    private static bool MayHaveTheNameOfThisProgram(Process process)
     {
         using var self = Process.GetCurrentProcess();
         try
@@ -94,7 +95,8 @@ public static class RecordedProcess
         }
         catch (InvalidOperationException)
         {
-            return false;
+            // The system hides the name too.
+            return true;
         }
     }
 }

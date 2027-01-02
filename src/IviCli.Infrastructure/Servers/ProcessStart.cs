@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -18,25 +19,53 @@ public static class ProcessStart
     /// clock and moves when the clock is set.
     /// </summary>
     /// <exception cref="InvalidOperationException">The process has ended.</exception>
-    /// <exception cref="System.ComponentModel.Win32Exception">This user may not read it.</exception>
+    /// <exception cref="Win32Exception">This user may not read it.</exception>
     public static string Read(Process process) =>
         OperatingSystem.IsLinux()
             ? ReadLinux(process.Id)
             : process.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture);
 
-    private static string ReadLinux(int processId)
+    /// <summary>
+    /// Reads the start from <c>/proc</c>; <paramref name="readFile"/> replaces
+    /// <see cref="File.ReadAllText(string)"/>. Linux can be set to refuse or
+    /// to hide the files of another user's processes.
+    /// </summary>
+    /// <inheritdoc cref="Read" path="/exception"/>
+    public static string ReadLinux(int processId, Func<string, string>? readFile = null)
     {
+        readFile ??= File.ReadAllText;
         try
         {
-            var stat = File.ReadAllText($"/proc/{processId}/stat");
+            var stat = readFile($"/proc/{processId}/stat");
             // The name stands in parentheses and may hold spaces.
             var fields = stat[(stat.LastIndexOf(')') + 2)..].Split(' ');
-            var boot = File.ReadAllText("/proc/sys/kernel/random/boot_id").Trim();
+            var boot = readFile("/proc/sys/kernel/random/boot_id").Trim();
             return $"{fields[StartTimeAfterName]}@{boot}";
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            throw new Win32Exception($"process {processId} may not be read", ex);
+        }
+        catch (IOException ex) when (IsRunning(processId))
+        {
+            throw new Win32Exception($"process {processId} is hidden", ex);
         }
         catch (IOException ex)
         {
             throw new InvalidOperationException($"process {processId} has ended", ex);
+        }
+    }
+
+    private static bool IsRunning(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
         }
     }
 }

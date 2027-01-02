@@ -93,7 +93,7 @@ CLI verbs (`src/IviCli.Cli/Commands/ApiCommand.cs`):
   clock is set, and elsewhere as a time. A process with another start is
   another program. The command leaves it alone, removes the stale record,
   and says the server was not running. A process that this user may not
-  read counts as another program unless it has the name of `ivicli`; then
+  read counts as another program unless its name is `ivicli` or hidden; then
   the command keeps the record and fails. A record without a start, as
   0.6.0 wrote it, is compared by time: a process that started more than a
   minute after it is another program.

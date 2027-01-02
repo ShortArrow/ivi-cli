@@ -358,7 +358,7 @@ public static class ApiCommand
                     SignalGracefulExit(process);
                     if (!process.WaitForExit(5000))
                     {
-                        process.Kill(entireProcessTree: true);
+                        process.Kill(entireProcessTree: false);
                     }
                 }
                 catch (Win32Exception)
