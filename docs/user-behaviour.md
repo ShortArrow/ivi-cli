@@ -652,7 +652,7 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | AP-start-03 | any | `api start --port 9000` | listens on `9000` | — | no | |
 | AP-start-04 | any | `--port 0`, `--port 70000`, `--port abc` | clear usage error, non-zero exit, no listener *(docs silent on the validation message and no-listener behavior)* | — | yes | UNTRUE |
 | AP-start-05 | any | `--bind not-an-ip` | `invalid --bind value`, usage exit *(docs silent on the message text)* | — | no | |
-| AP-start-06 | no tokens | `--bind` non-loopback without `--allow-anonymous` | refused before binding with a remediation message | — | no | |
+| AP-start-06 | no tokens | `--bind` non-loopback without `--allow-anonymous` | refused before binding with a remediation message | ApiStartGateTests.A_non_loopback_start_without_tokens_is_refused_as_a_usage_error (the decision only; not the message) | no | |
 | AP-start-07 | no tokens | `--bind` non-loopback `--allow-anonymous` | listener starts, anonymous allowed | — | no | |
 | AP-start-08 | port already used by another program | `api start` | error naming the port, non-zero exit *(docs silent on the port-naming error message)* | — | no | |
 | AP-start-09 | one `api start` already running | second `api start` (same port) | second fails; first keeps running and `api stop` still stops it *(docs silent)* | — | yes | UNTRUE |
@@ -669,7 +669,7 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | AP-start-20 | TLS on, running | rotated file is invalid/half-written | old cert keeps serving, warning logged | — | no | |
 | AP-start-21 | config file has `[api.tls]` | `api start` with no `--tls` flags | config TLS used; any `--tls*` flag fully overrides it | — | no | |
 | AP-start-22 | damaged config file | `api start` | error about config, or start with defaults and a warning *(docs silent)* | — | yes | |
-| AP-start-23 | damaged token file | `api start`, request | request rejected (401 `token_store_unavailable`), not silently anonymous | — | no | |
+| AP-start-23 | damaged token file | `api start` | refused with the reason the file cannot be read, no listener, exit 4 | ApiStartGateTests.A_start_is_refused_when_the_tokens_cannot_be_read (the decision only) | no | |
 | AP-start-24 | loopback API starts with tokens and all tokens are then revoked | a request is made without a token | loopback behaves as "no tokens" i.e. open, or stays locked with message *(docs silent on the behaviour after revocation)* | ApiTokenAuthenticationTests.Empty_store_without_AllowAnonymous_blocks_request (middleware only) | no | |
 
 Skipped: JSON vs table and two devices do not apply to `api start`.
@@ -688,17 +688,20 @@ Skipped: there are no flags; the output has one form.
 ### api token create
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| AP-create-01 | first run, no token file | `api token create` | token printed once, file created with hash only | ApiTokenHandlersTests.Create_mints_token_with_ivicli_pat_prefix_and_persists_hash; TomlApiTokenStoreTests.SaveAsync_creates_parent_directory_if_missing | no | |
+| AP-create-01 | first run, no token file | `api token create` | token printed once, file created with hash only | ApiTokenHandlersTests.Create_mints_token_with_ivicli_pat_prefix_and_persists_hash; TomlApiTokenStoreTests.UpdateAsync_creates_parent_directory_if_missing | no | |
 | AP-create-02 | tokens exist | `create` again | new token added, existing kept *(docs silent on whether existing tokens are kept)* | — | no | DATA |
 | AP-create-03 | any | `--label` > 64 chars | refused or visibly truncated *(docs silent on whether it refuses or truncates)* | ApiTokenHandlersTests.Create_truncates_label_to_64_chars | no | |
-| AP-create-04 | any | `--scope read:devices --scope write:scpi` | token restricted to those scopes, listed in output | TomlApiTokenStoreTests.Round_trip_preserves_scopes_and_expires_at (store only) | no | |
-| AP-create-05 | any | `--scope write:scip` (typo / unknown) | error listing allowed scopes, nothing stored *(docs silent on the error behavior and whether nothing is stored)* | — | yes | UNTRUE |
+| AP-create-04 | any | `--scope read:devices --scope write:scpi` | token restricted to those scopes, listed in output | ApiTokenCreateRestrictionTests.Every_named_scope_is_stored | no | |
+| AP-create-05 | any | `--scope write:scip` (typo / unknown) | error listing the allowed scopes, nothing stored, exit 2 | ApiTokenCreateRestrictionTests.A_word_that_is_no_scope_creates_no_token | no | UNTRUE |
 | AP-create-06 | any | `--expires 30d` / `12h` / `5m` | expiry printed and stored | ApiTokenCommandParseExpiresTests.Duration_shortcuts_add_to_now | no | |
 | AP-create-07 | any | `--expires bogus` / `0d` | usage error, nothing stored *(docs silent on whether nothing is stored)* | ApiTokenCommandParseExpiresTests.Malformed_input_returns_null | no | |
 | AP-create-08 | any | `--expires 2020-01-01T00:00:00Z` (past) | error: already expired *(docs silent on the already-expired error behavior)* | — | yes | UNTRUE |
-| AP-create-09 | damaged token file | `create` | error, damaged file left untouched *(docs silent)* | — | no | DATA |
+| AP-create-09 | damaged token file | `create` | error, damaged file left untouched *(docs silent)* | ApiTokenStoreFailureOutputTests.Tokens_that_cannot_be_read_are_reported_with_the_reason (not that the file is untouched) | no | DATA |
 | AP-create-10 | token dir not writable | `create` | error, no token printed *(docs silent on whether the token is printed)* | ApiTokenHandlersTests.Create_surfaces_store_save_failure | no | |
-| AP-create-11 | server running and serving authenticated requests | `create` | new token persists and works *(docs silent)* | — | no | DATA |
+| AP-create-11 | server running and serving authenticated requests | `create` | new token persists and works *(docs silent)* | TokenRevocationTests.A_token_created_while_another_ones_request_is_served_is_kept | no | DATA |
+| AP-create-12 | any | `--scope`, `--scope ""` or `--scope=` | error, nothing stored, exit 2 *(docs silent on the exit code)* | ApiTokenCreateRestrictionTests.An_empty_restriction_creates_no_token (not `--scope=`) | no | UNTRUE |
+| AP-create-13 | any | `--expires ""` | error, nothing stored, exit 2 | ApiTokenCreateRestrictionTests.An_empty_restriction_creates_no_token | no | UNTRUE |
+| AP-create-14 | any | `--expires` or `--expires=` with no value | usage error, nothing stored, exit 2 | — | yes | |
 
 ### api token list
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -707,7 +710,7 @@ Skipped: there are no flags; the output has one form.
 | AP-list-02 | no token file | `list --json` | `[]` *(docs silent)* | — | no | |
 | AP-list-03 | tokens exist | `list` | table with id, label, created, expires, scopes, last used; no raw token | ApiTokenHandlersTests.List_returns_all_tokens_from_store (handler only) | no | |
 | AP-list-04 | tokens exist | `list --json` | JSON array with same fields, no hash of raw token required *(docs silent on the JSON array shape)* | — | no | |
-| AP-list-05 | damaged token file | `list` | error, non-zero exit | — | no | |
+| AP-list-05 | damaged token file | `list` | error, non-zero exit | ApiTokenStoreFailureOutputTests.Tokens_that_cannot_be_read_are_reported_with_the_reason | no | |
 | AP-list-06 | older token file (no scopes/expiry) | `list` | shown as unrestricted / never | TomlApiTokenStoreTests.Load_legacy_token_without_scopes_or_expiry_defaults_to_unrestricted | no | |
 
 ### api token revoke
@@ -717,8 +720,8 @@ Skipped: there are no flags; the output has one form.
 | AP-revoke-02 | any token store | `revoke unknown` | `no API token with id`, non-zero *(docs silent on the unknown-token message)* | ApiTokenHandlersTests.Revoke_unknown_id_returns_RevokeApiTokenUnknown | no | |
 | AP-revoke-03 | any | `revoke` (no id) | usage error, exit 2 | — | yes | |
 | AP-revoke-04 | the token was already revoked | `revoke <id>` again | `no API token with id` *(docs silent on the exact message)* | — | no | |
-| AP-revoke-05 | server running, client using that token | `revoke <id>` | next request with it gets 401; token stays revoked *(docs silent)* | — | no | UNTRUE |
-| AP-revoke-06 | damaged token file | `revoke <id>` | error, file untouched *(docs silent)* | — | no | DATA |
+| AP-revoke-05 | server running, client using that token | `revoke <id>` | next request with it gets 401; token stays revoked *(docs silent)* | TokenRevocationTests.A_token_revoked_while_its_request_is_served_stays_revoked | no | UNTRUE |
+| AP-revoke-06 | damaged token file | `revoke <id>` | error, file untouched *(docs silent)* | ApiTokenStoreFailureOutputTests.Tokens_that_cannot_be_read_are_reported_with_the_reason (not that the file is untouched) | no | DATA |
 
 ### Management API (HTTP / WebSocket)
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
@@ -730,5 +733,5 @@ Skipped: there are no flags; the output has one form.
 | AP-http-05 | legacy unrestricted token | any HTTP route | allowed | ScopeExpiryTests.Legacy_unrestricted_token_passes_every_scope_gate | no | |
 | AP-http-06 | any | GET /healthz without token | 200 | ApiTokenAuthenticationTests.Healthz_is_accessible_without_token_even_when_anonymous_disabled | no | |
 | AP-http-07 | tokens exist | WebSocket with `ivi-cli-pat.<token>` sub-protocol | accepted | — | yes | |
-| AP-http-08 | damaged token file | request | 401 `token_store_unavailable` | — | no | |
+| AP-http-08 | the token file is damaged while the listener runs | a request is made | 401 `token_store_unavailable` | TokenRevocationTests.No_request_is_served_while_the_tokens_cannot_be_read | no | |
 | AP-http-09 | TLS on | plain http:// request to the HTTPS port | refused *(docs silent on the refusal behavior)* | — | no | |
