@@ -43,8 +43,6 @@ done
 
 export IVICLI_CONFIG="$dir/config.toml"
 export IVICLI_MOCK_ONLY=0
-# The mock image sets this for a device this configuration does not have.
-unset IVICLI_SCENARIO
 "$bin" visa add serial-smoke "ASRL$dir/port::INSTR" \
   --read-termination lf --write-termination lf
 reply="$("$bin" visa query serial-smoke '*IDN?')"

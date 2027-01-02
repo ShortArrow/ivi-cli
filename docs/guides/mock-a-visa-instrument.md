@@ -39,10 +39,11 @@ next connection to the device opens its resource again.
 When the scenario a device is bound to is missing or damaged, `ivicli` does
 not open the resource either: commands for the device fail, and the error
 names the scenario and the `deactivate` that clears the binding. The same
-holds for every device when `session.json`, beside `config.toml`, cannot be
-read, because it records the bindings. HiSLIP devices and devices a
-plugin takes are the exception: `ivicli` always opens them, since a scenario
-never answers for them on the client side. `mock scenario remove` refuses a
+holds when `session.json`, beside `config.toml`, cannot be read, because it
+records the bindings; `session.simulated.txt` beside it then tells which
+devices have one, and without that file every device connects. Devices without a scenario are not affected. HiSLIP
+devices and devices a plugin takes are the exception: `ivicli` always opens
+them, since a scenario never answers for them on the client side. `mock scenario remove` refuses a
 scenario a device is bound to.
 
 The device `mock serve` registers has the resource `MOCK::INSTR`, which has

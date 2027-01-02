@@ -17,16 +17,16 @@ namespace IviCli.Cli;
 /// <summary>
 /// Applies, before a command runs, the simulations the environment
 /// (<c>IVICLI_SCENARIO</c>, which wins) and the session ask for. What is
-/// asked for and cannot be read refuses the devices it may concern, so that
+/// asked for and cannot be read refuses the devices it was asked for, so that
 /// none of them reaches its instrument instead (ADR 0026 §18).
 /// </summary>
 internal static class SimulationStartup
 {
     private const string SetDevice =
-        "Set IVICLI_SCENARIO_FOR to the device to simulate, or unset IVICLI_SCENARIO to use the instrument";
+        "Set IVICLI_SCENARIO_FOR to the device to simulate, or unset IVICLI_SCENARIO";
 
     private const string SetScenario =
-        "Set IVICLI_SCENARIO to a scenario `ivicli mock scenario list` shows, or unset it to use the instrument";
+        "Set IVICLI_SCENARIO to a scenario `ivicli mock scenario list` shows, or unset it";
 
     /// <summary>Activates or refuses, for every device a simulation is asked for.</summary>
     public static async Task ApplyAsync(IServiceProvider services, CancellationToken ct)
@@ -34,7 +34,8 @@ internal static class SimulationStartup
         var refusals = services.GetRequiredService<SimulationRefusals>();
         var bindings = services.GetRequiredService<SessionScenarioBindingRefresher>();
 
-        var loaded = await services.GetRequiredService<ISessionStore>().LoadAsync(ct);
+        var sessions = services.GetRequiredService<ISessionStore>();
+        var loaded = await sessions.LoadAsync(ct);
         var session = (loaded as Result<SessionState, SessionStoreError>.Ok)?.Value;
         if (loaded is Result<SessionState, SessionStoreError>.Error { Err: var unreadable })
         {
@@ -42,12 +43,13 @@ internal static class SimulationStartup
                 "cannot read the session file {Path}, which says which devices are simulated; repair it, make it readable for this account, or delete it, which clears every scenario binding and the current device",
                 SessionFailureMessage.Path
             );
-            refusals.RefuseAllUntilSessionIsRead(
-                new SimulationDoubt(
-                    "the session, which says whether it is simulated, cannot be read",
-                    SessionFailureMessage.For(unreadable)
-                )
+            var doubt = SessionScenarioBindingRefresher.SessionUnreadable(
+                SessionFailureMessage.For(unreadable)
             );
+            foreach (var device in await sessions.LoadSimulatedDevicesAsync(ct))
+            {
+                refusals.Refuse(device, doubt);
+            }
         }
 
         var target = await ApplyEnvironmentAsync(services, session, ct);
@@ -87,8 +89,10 @@ internal static class SimulationStartup
             : (DeviceName.From(rawDevice) as Result<DeviceName, DeviceError>.Ok)?.Value;
         if (target is null || !await IsRegisteredAsync(services, target, ct))
         {
-            refusals.RefuseAllForEnvironment(
-                Logged(new SimulationDoubt(WhyNoDevice(rawDevice, target), SetDevice))
+            Log.Logger.Warning(
+                "IVICLI_SCENARIO simulates no registered device: {Cause}. {Remedy}",
+                WhyNoDevice(rawDevice, target, session is not null),
+                SetDevice
             );
         }
         if (target is null)
@@ -114,14 +118,16 @@ internal static class SimulationStartup
         await bindings.ReconcileAsync(target, scenario, ct, "IVICLI_SCENARIO");
         if (!await RecordAsync(services, session, target, scenario, ct))
         {
-            bindings.KeepWithoutSession(target);
+            bindings.KeepWithoutSession(target, scenario);
         }
         return target;
     }
 
-    private static string WhyNoDevice(string? rawDevice, DeviceName? target) =>
+    private static string WhyNoDevice(string? rawDevice, DeviceName? target, bool sessionRead) =>
         (string.IsNullOrEmpty(rawDevice), target) switch
         {
+            (true, null) when !sessionRead =>
+                "IVICLI_SCENARIO applies to the current device, which the session does not tell",
             (true, null) => "IVICLI_SCENARIO names a scenario and no device",
             (true, _) => "IVICLI_SCENARIO applies to the current device, which is not registered",
             (false, null) => "IVICLI_SCENARIO_FOR is not a valid device name",

@@ -18,17 +18,21 @@ namespace IviCli.Infrastructure.Session;
 /// <see cref="SessionState"/> as JSON. Writes are atomic (temp + rename)
 /// and the resulting file is locked down to the current user per
 /// ADR 0017 §4 (Unix: <c>chmod 0600</c>; Windows: a protected DACL).
+/// The names of the simulated devices are also kept in a file of their own,
+/// so that an unreadable session stops those devices and no other.
 /// </summary>
 public sealed class JsonSessionStore : ISessionStore
 {
     private readonly IFileSystem _fs;
     private readonly string _path;
+    private readonly string _simulatedDevicesPath;
 
     /// <summary>Creates a new JsonSessionStore at the supplied file-system path.</summary>
     public JsonSessionStore(IFileSystem fs, string path)
     {
         _fs = fs;
         _path = path;
+        _simulatedDevicesPath = fs.Path.ChangeExtension(path, ".simulated.txt");
     }
 
     /// <inheritdoc/>
@@ -44,7 +48,7 @@ public sealed class JsonSessionStore : ISessionStore
         string text;
         try
         {
-            text = await ReadWithRetryAsync(ct);
+            text = await ReadWithRetryAsync(_path, ct);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -185,18 +189,65 @@ public sealed class JsonSessionStore : ISessionStore
             }
         }
 
+        // A new name is written before the session and a name that is gone
+        // after it, so that a save cut short never hides a simulated device.
+        var simulated = state.DeviceScenarios.Keys.ToHashSet();
+        var known = await LoadSimulatedDevicesAsync(ct);
+        if (!simulated.IsSubsetOf(known))
+        {
+            var added = await WriteSimulatedDevicesAsync(simulated.Union(known), ct);
+            if (added is Result<Unit, SessionStoreError>.Error)
+            {
+                return added;
+            }
+        }
+        var saved = await WriteAsync(_path, serialized, userOnly: true, ct);
+        if (saved is Result<Unit, SessionStoreError>.Ok && !known.IsSubsetOf(simulated))
+        {
+            _ = await WriteSimulatedDevicesAsync(simulated, ct);
+        }
+        return saved;
+    }
+
+    /// <summary>
+    /// The names stay readable to whoever can read <c>config.toml</c>: a
+    /// gateway under another account cannot read the session itself.
+    /// </summary>
+    private Task<Result<Unit, SessionStoreError>> WriteSimulatedDevicesAsync(
+        IEnumerable<DeviceName> devices,
+        CancellationToken ct
+    ) =>
+        WriteAsync(
+            _simulatedDevicesPath,
+            string.Concat(
+                devices.Select(d => d.Value).Order(StringComparer.Ordinal).Select(n => n + "\n")
+            ),
+            userOnly: false,
+            ct
+        );
+
+    private async Task<Result<Unit, SessionStoreError>> WriteAsync(
+        string path,
+        string content,
+        bool userOnly,
+        CancellationToken ct
+    )
+    {
         // The temp name is unique per write and the rename replaces the
         // destination in one step, so concurrent writers (e.g. two gateway
         // processes activating the same env scenario at startup) can never
         // clobber each other's temp file or leave a window with no session
         // file — a reader that finds the file missing treats it as an empty
         // session and tears down every live scenario binding.
-        var tempPath = $"{_path}.{Guid.NewGuid():N}.tmp";
+        var tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            await _fs.File.WriteAllTextAsync(tempPath, serialized, ct);
-            ApplyUserOnlyPermissions(tempPath);
-            await ReplaceWithRetryAsync(tempPath, ct);
+            await _fs.File.WriteAllTextAsync(tempPath, content, ct);
+            if (userOnly)
+            {
+                ApplyUserOnlyPermissions(tempPath);
+            }
+            await ReplaceWithRetryAsync(tempPath, path, ct);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -207,26 +258,52 @@ public sealed class JsonSessionStore : ISessionStore
             catch (Exception cleanupEx)
                 when (cleanupEx is IOException or UnauthorizedAccessException) { }
             return Result.Failure<Unit, SessionStoreError>(
-                new SessionStoreWriteFailure($"write failed at {_path}", ex)
+                new SessionStoreWriteFailure($"write failed at {path}", ex)
             );
         }
 
         return Result.Success<Unit, SessionStoreError>(Unit.Value);
     }
 
+    /// <inheritdoc/>
+    public async Task<IReadOnlySet<DeviceName>> LoadSimulatedDevicesAsync(CancellationToken ct)
+    {
+        var devices = new HashSet<DeviceName>();
+        if (!_fs.File.Exists(_simulatedDevicesPath))
+        {
+            return devices;
+        }
+        string text;
+        try
+        {
+            text = await ReadWithRetryAsync(_simulatedDevicesPath, ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return devices;
+        }
+        foreach (var line in text.Split('\n', StringSplitOptions.TrimEntries))
+        {
+            if (DeviceName.From(line) is Result<DeviceName, DeviceError>.Ok { Value: var device })
+            {
+                devices.Add(device);
+            }
+        }
+        return devices;
+    }
+
     /// <summary>
-    /// Reads the session, trying again while another process replaces it: on
-    /// Windows a read at that moment fails, and a session that cannot be read
-    /// keeps every device from its instrument.
+    /// Reads a file, trying again while another process replaces it: on
+    /// Windows a read at that moment fails.
     /// </summary>
-    private async Task<string> ReadWithRetryAsync(CancellationToken ct)
+    private async Task<string> ReadWithRetryAsync(string path, CancellationToken ct)
     {
         const int maxAttempts = 5;
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                return await _fs.File.ReadAllTextAsync(_path, ct);
+                return await _fs.File.ReadAllTextAsync(path, ct);
             }
             catch (Exception ex)
                 when (attempt < maxAttempts && ex is IOException or UnauthorizedAccessException)
@@ -237,21 +314,21 @@ public sealed class JsonSessionStore : ISessionStore
     }
 
     /// <summary>
-    /// Renames the written temp file onto the session path, replacing the
+    /// Renames the written temp file onto <paramref name="path"/>, replacing the
     /// destination in one step. On Windows a concurrent replace of the same
     /// destination transiently fails; contention between simultaneous
     /// writers (two gateway processes activating the same env scenario at
     /// startup) is legitimate, so the rename retries briefly before the
     /// failure surfaces.
     /// </summary>
-    private async Task ReplaceWithRetryAsync(string tempPath, CancellationToken ct)
+    private async Task ReplaceWithRetryAsync(string tempPath, string path, CancellationToken ct)
     {
         const int maxAttempts = 5;
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                _fs.File.Move(tempPath, _path, overwrite: true);
+                _fs.File.Move(tempPath, path, overwrite: true);
                 return;
             }
             catch (Exception ex)

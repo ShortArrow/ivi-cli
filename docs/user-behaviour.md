@@ -229,9 +229,12 @@ Skipped: JSON vs table (there is no output option); config dir not writable.
 | VI-write-09 | write in flight | Ctrl+C | stops, "cancelled", exit 130 | — | yes | |
 | VI-write-10 | psu1 bound to a scenario whose file is gone | `visa write psu1 "OUTP ON"` | refused, exit 4, naming the scenario, the address not reached and the `deactivate` to run; the instrument is not reached | SimulatedDeviceUserActions.A_write_is_refused_when_the_scenario_file_is_gone | no | DATA |
 | VI-write-11 | psu1 bound to a scenario whose file is damaged | `visa write psu1 "OUTP ON"` | as VI-write-10 | SimulatedDeviceUserActions.A_write_is_refused_when_the_scenario_file_is_damaged | no | DATA |
-| VI-write-12 | session.json damaged or empty | `visa write psu1 "OUTP ON"` | refused, exit 4, naming the session file; the instrument is not reached | SimulatedDeviceUserActions.A_write_is_refused_when_the_session_file_is_damaged | no | DATA |
-| VI-write-13 | `IVICLI_SCENARIO` names no scenario, or no registered device to apply to | `visa write psu1 "OUTP ON"` | refused, exit 4, naming the variable; the instrument is not reached | SimulatedDeviceUserActions.A_write_is_refused_when_the_environment_asks_for_a_simulation_it_does_not_define | no | DATA |
+| VI-write-12 | psu1 bound to a scenario, session.json damaged or empty | `visa write psu1 "OUTP ON"` | refused, exit 4, naming the session file; the instrument is not reached | SimulatedDeviceUserActions.A_write_is_refused_when_the_session_file_is_damaged | no | DATA |
+| VI-write-13 | `IVICLI_SCENARIO` names no usable scenario, `IVICLI_SCENARIO_FOR` names psu1 | `visa write psu1 "OUTP ON"` | refused, exit 4, naming the variable; the instrument is not reached | SimulatedDeviceUserActions.A_write_is_refused_when_the_environment_names_no_usable_scenario_for_the_device | no | DATA |
 | VI-write-14 | no session.json | `visa write psu1 "OUTP ON"` | sent to the instrument | SimulatedDeviceUserActions.A_write_reaches_the_instrument_when_there_is_no_session_file | no | |
+| VI-write-15 | psu1 simulated, psu2 not; the scenario, session.json or `IVICLI_SCENARIO` broken in any way of VI-write-10 to 13 | `visa write psu2 "OUTP ON"`, then the same for psu1 | psu2: sent to its instrument; psu1: refused, its instrument not reached | SimulatedDeviceUserActions.A_broken_simulation_stops_the_simulated_device_and_no_other | no | DATA |
+| VI-write-16 | `IVICLI_SCENARIO` set, and no registered device to apply it to | `visa write psu1 "OUTP ON"` | sent to the instrument, with a warning naming the variable | SimulatedDeviceUserActions.A_variable_that_names_no_registered_device_stops_no_instrument | no | |
+| VI-write-17 | psu1 bound to a scenario, session.json damaged and session.simulated.txt missing | `visa write psu1 "OUTP ON"` | sent to the instrument, with a warning naming session.json | SimulatedDeviceUserActions.A_write_reaches_the_instrument_when_nothing_says_which_devices_are_simulated | no | DATA |
 
 ### visa read
 Skipped: JSON vs table (there is no output option); config dir not writable.
@@ -619,6 +622,7 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | SV-start-11 | the gateway's device is bound to a scenario whose file is gone | `server start gw`, then a client connects | the connection is closed and the instrument is not reached | SimulatedDeviceUserActions.A_gateway_started_without_the_scenario_does_not_reach_the_instrument | no | DATA |
 | SV-start-12 | `IVICLI_SCENARIO` is not a valid name, `IVICLI_SCENARIO_FOR` names the gateway's device | `server start gw`, then a client connects | the connection is closed and the instrument is not reached | SimulatedDeviceUserActions.A_gateway_started_with_an_invalid_scenario_name_does_not_reach_the_instrument | no | DATA |
 | SV-start-13 | session.json damaged, `IVICLI_SCENARIO` and `IVICLI_SCENARIO_FOR` name a scenario and the gateway's device | `server start gw`, then session.json is deleted | clients are answered from the scenario before and after | SimulatedDeviceUserActions.A_gateway_keeps_the_scenario_of_the_environment_when_a_damaged_session_is_deleted | no | DATA |
+| SV-start-14 | the gateway's device is not simulated; session.json is damaged before the start or while it serves | `server start gw`, then a client connects | served from the instrument | SimulatedDeviceUserActions.A_gateway_serves_an_instrument_while_the_session_is_damaged | no | |
 
 ### server stop
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |

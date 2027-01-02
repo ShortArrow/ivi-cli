@@ -28,7 +28,7 @@ public sealed class SessionScenarioBindingRefresher : IScenarioBindingRefresher
     private readonly ISessionStore _sessions;
     private readonly ILogger<SessionScenarioBindingRefresher> _logger;
     private readonly SimulationRefusals _refusals;
-    private readonly ConcurrentDictionary<DeviceName, byte> _unsaved = new();
+    private readonly ConcurrentDictionary<DeviceName, ScenarioName?> _unsaved = new();
 
     /// <summary>Creates a refresher over the supplied backend and stores.</summary>
     public SessionScenarioBindingRefresher(
@@ -52,11 +52,10 @@ public sealed class SessionScenarioBindingRefresher : IScenarioBindingRefresher
         var read = await _sessions.LoadAsync(ct);
         if (read is Result<SessionState, SessionStoreError>.Error { Err: var unreadable })
         {
-            RefuseUnlessSimulated(device.Name, IviErrorMessages.Render(unreadable));
+            await RefuseIfSimulatedAsync(device.Name, IviErrorMessages.Render(unreadable), ct);
             return;
         }
         var session = ((Result<SessionState, SessionStoreError>.Ok)read).Value;
-        _refusals.SessionWasRead();
         var desired = session.GetActiveScenario(device.Name);
         if (desired is not null)
         {
@@ -66,27 +65,36 @@ public sealed class SessionScenarioBindingRefresher : IScenarioBindingRefresher
     }
 
     /// <summary>
-    /// A device already answering from a scenario goes on doing so; any other
-    /// may have been given one that can no longer be read.
+    /// A device already answering from a scenario goes on doing so; one that
+    /// was given a scenario since then is refused, and any other connects.
     /// </summary>
-    private void RefuseUnlessSimulated(DeviceName device, string reason)
+    private async Task RefuseIfSimulatedAsync(
+        DeviceName device,
+        string reason,
+        CancellationToken ct
+    )
     {
         if (_fake.GetActiveScenario(device) is not null)
         {
             return;
         }
         _logger.LogWarning(
-            "cannot read whether device {Device} is simulated: {Reason}",
+            "cannot read the scenario of device {Device}: {Reason}",
             device.Value,
             reason
         );
-        _refusals.RefuseAllUntilSessionIsRead(
-            new SimulationDoubt(
-                "the session, which says whether it is simulated, cannot be read",
-                reason
-            )
-        );
+        if (
+            _refusals.DoubtAbout(device) is null
+            && (await _sessions.LoadSimulatedDevicesAsync(ct)).Contains(device)
+        )
+        {
+            _refusals.Refuse(device, SessionUnreadable(reason));
+        }
     }
+
+    /// <summary>Why a device the unreadable session simulates is refused.</summary>
+    public static SimulationDoubt SessionUnreadable(string remedy) =>
+        new("the session, which simulates it, cannot be read", remedy);
 
     /// <summary>
     /// Makes <paramref name="device"/> answer from <paramref name="desired"/>,
@@ -106,12 +114,12 @@ public sealed class SessionScenarioBindingRefresher : IScenarioBindingRefresher
     )
     {
         var current = _fake.GetActiveScenario(device)?.Name;
+        if (desired is null && _unsaved.TryGetValue(device, out desired) && desired is null)
+        {
+            return;
+        }
         if (desired is null)
         {
-            if (_unsaved.ContainsKey(device))
-            {
-                return;
-            }
             _refusals.Settle(device);
             if (current is not null)
             {
@@ -164,7 +172,8 @@ public sealed class SessionScenarioBindingRefresher : IScenarioBindingRefresher
     /// not name it, for a binding that could not be saved there. Ends when the
     /// session binds the device.
     /// </summary>
-    public void KeepWithoutSession(DeviceName device) => _unsaved[device] = 0;
+    public void KeepWithoutSession(DeviceName device, ScenarioName? scenario = null) =>
+        _unsaved[device] = scenario;
 
     private static SimulationDoubt Doubt(
         DeviceName device,

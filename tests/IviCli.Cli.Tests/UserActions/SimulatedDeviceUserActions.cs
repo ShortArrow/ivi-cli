@@ -17,16 +17,86 @@ public sealed class SimulatedDeviceUserActions : IDisposable
 
     private readonly IvicliProcess _ivicli = new();
     private readonly TcpListener _instrument = new(IPAddress.Loopback, 0);
+    private readonly TcpListener _otherInstrument = new(IPAddress.Loopback, 0);
 
-    public SimulatedDeviceUserActions() => _instrument.Start();
+    public SimulatedDeviceUserActions()
+    {
+        _instrument.Start();
+        _otherInstrument.Start();
+    }
 
     public void Dispose()
     {
         _ivicli.Dispose();
         _instrument.Dispose();
+        _otherInstrument.Dispose();
     }
 
     private int InstrumentPort => ((IPEndPoint)_instrument.LocalEndpoint).Port;
+
+    private int OtherInstrumentPort => ((IPEndPoint)_otherInstrument.LocalEndpoint).Port;
+
+    /// <summary>A way in which the simulation of psu1 can be broken.</summary>
+    public enum Broken
+    {
+        ScenarioGone,
+        ScenarioDamaged,
+        SessionDamaged,
+        SessionEmpty,
+        SessionNamesAnInvalidScenario,
+        VariableNamesAnUnknownScenario,
+        VariableNamesAnInvalidScenario,
+    }
+
+    [Theory]
+    [InlineData(Broken.ScenarioGone)]
+    [InlineData(Broken.ScenarioDamaged)]
+    [InlineData(Broken.SessionDamaged)]
+    [InlineData(Broken.SessionEmpty)]
+    [InlineData(Broken.SessionNamesAnInvalidScenario)]
+    [InlineData(Broken.VariableNamesAnUnknownScenario)]
+    [InlineData(Broken.VariableNamesAnInvalidScenario)]
+    [Trait("UserAction", "VI-write-15")]
+    public async Task A_broken_simulation_stops_the_simulated_device_and_no_other(Broken broken)
+    {
+        await BindPsu1ToDemo();
+        await AddPsu2();
+        await Break(broken);
+
+        await Succeed("visa", "write", "psu2", "OUTP ON");
+        _otherInstrument.Pending().ShouldBeTrue("psu2, which is not simulated, was stopped");
+
+        ShouldBeRefused(await _ivicli.RunAsync("visa", "write", "psu1", "OUTP ON"));
+    }
+
+    private Task Break(Broken how)
+    {
+        switch (how)
+        {
+            case Broken.ScenarioGone:
+                File.Delete(_ivicli.ScenarioFile("demo"));
+                return Task.CompletedTask;
+            case Broken.ScenarioDamaged:
+                return WriteFile(_ivicli.ScenarioFile("demo"), "[[broken");
+            case Broken.SessionDamaged:
+                return DamageSession();
+            case Broken.SessionEmpty:
+                return WriteFile(_ivicli.SessionFile, "");
+            case Broken.SessionNamesAnInvalidScenario:
+                return WriteFile(
+                    _ivicli.SessionFile,
+                    """{"device_scenarios":{"psu1":"not valid!"}}"""
+                );
+            case Broken.VariableNamesAnUnknownScenario:
+                SimulateByVariable("nosuch", "psu1");
+                return Task.CompletedTask;
+            case Broken.VariableNamesAnInvalidScenario:
+                SimulateByVariable("bad!", "psu1");
+                return Task.CompletedTask;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(how));
+        }
+    }
 
     [Fact]
     [Trait("UserAction", "VI-write-10")]
@@ -77,26 +147,49 @@ public sealed class SimulatedDeviceUserActions : IDisposable
     [Theory]
     [InlineData("nosuch", "psu1", "IVICLI_SCENARIO")]
     [InlineData("bad!", "psu1", "IVICLI_SCENARIO")]
-    [InlineData("demo", "bad!", "IVICLI_SCENARIO_FOR")]
-    [InlineData("demo", null, "IVICLI_SCENARIO_FOR")]
-    [InlineData("demo", "psu9", "IVICLI_SCENARIO_FOR")]
     [Trait("UserAction", "VI-write-13")]
-    public async Task A_write_is_refused_when_the_environment_asks_for_a_simulation_it_does_not_define(
+    public async Task A_write_is_refused_when_the_environment_names_no_usable_scenario_for_the_device(
         string scenario,
-        string? device,
+        string device,
         string variable
     )
     {
         await AddPsu1AndDemo();
-        _ivicli.Environment["IVICLI_SCENARIO"] = scenario;
-        if (device is not null)
-        {
-            _ivicli.Environment["IVICLI_SCENARIO_FOR"] = device;
-        }
+        SimulateByVariable(scenario, device);
 
         var write = await _ivicli.RunAsync("visa", "write", "psu1", "OUTP ON");
 
         ShouldBeRefused(write, variable);
+    }
+
+    [Theory]
+    [InlineData("bad!")]
+    [InlineData(null)]
+    [InlineData("psu9")]
+    [Trait("UserAction", "VI-write-16")]
+    public async Task A_variable_that_names_no_registered_device_stops_no_instrument(string? device)
+    {
+        await AddPsu1AndDemo();
+        SimulateByVariable("demo", device);
+
+        var write = await Succeed("visa", "write", "psu1", "OUTP ON");
+
+        _instrument.Pending().ShouldBeTrue();
+        write.Stderr.ShouldContain("IVICLI_SCENARIO");
+    }
+
+    [Fact]
+    [Trait("UserAction", "VI-write-17")]
+    public async Task A_write_reaches_the_instrument_when_nothing_says_which_devices_are_simulated()
+    {
+        await BindPsu1ToDemo();
+        await DamageSession();
+        File.Delete(_ivicli.SimulatedDevicesFile);
+
+        var write = await Succeed("visa", "write", "psu1", "OUTP ON");
+
+        _instrument.Pending().ShouldBeTrue();
+        write.Stderr.ShouldContain(_ivicli.SessionFile);
     }
 
     [Fact]
@@ -212,7 +305,33 @@ public sealed class SimulatedDeviceUserActions : IDisposable
         _instrument.Pending().ShouldBeFalse();
     }
 
-    private async Task<int> StartGateway()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("UserAction", "SV-start-14")]
+    public async Task A_gateway_serves_an_instrument_while_the_session_is_damaged(bool fromTheStart)
+    {
+        await BindPsu1ToDemo();
+        await AddPsu2();
+        if (fromTheStart)
+        {
+            await DamageSession();
+        }
+        var port = await StartGateway("psu2");
+        await DamageSession();
+
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
+        await client
+            .GetStream()
+            .WriteAsync("OUTP ON\n"u8.ToArray(), TestContext.Current.CancellationToken);
+
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var reached = await _otherInstrument.AcceptTcpClientAsync(deadline.Token);
+        reached.Connected.ShouldBeTrue();
+    }
+
+    private async Task<int> StartGateway(string device = "psu1")
     {
         var port = FreePort();
         var portText = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -227,7 +346,7 @@ public sealed class SimulatedDeviceUserActions : IDisposable
             "--port",
             portText
         );
-        await Succeed("server", "route", "add", "gw", portText, "psu1");
+        await Succeed("server", "route", "add", "gw", portText, device);
         await _ivicli.StartAsync("listening on", "server", "start", "gw");
         return port;
     }
@@ -277,6 +396,23 @@ public sealed class SimulatedDeviceUserActions : IDisposable
         await Succeed("mock", "scenario", "create", "demo", "--idn", Idn, "--initial", "idle");
         await Succeed("visa", "add", "psu1", $"TCPIP::127.0.0.1::{InstrumentPort}::SOCKET");
     }
+
+    private Task<IvicliProcess.Outcome> AddPsu2() =>
+        Succeed("visa", "add", "psu2", $"TCPIP::127.0.0.1::{OtherInstrumentPort}::SOCKET");
+
+    private void SimulateByVariable(string scenario, string? device)
+    {
+        _ivicli.Environment["IVICLI_SCENARIO"] = scenario;
+        if (device is not null)
+        {
+            _ivicli.Environment["IVICLI_SCENARIO_FOR"] = device;
+        }
+    }
+
+    private Task DamageSession() => WriteFile(_ivicli.SessionFile, "{broken");
+
+    private static Task WriteFile(string path, string content) =>
+        File.WriteAllTextAsync(path, content, TestContext.Current.CancellationToken);
 
     private static int FreePort()
     {

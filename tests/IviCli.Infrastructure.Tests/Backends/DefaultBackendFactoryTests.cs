@@ -247,7 +247,7 @@ public sealed class DefaultBackendFactoryTests
     public void A_refused_device_still_reaches_the_fallback_when_it_has_no_transport()
     {
         var fallback = new MarkerBackend("fallback");
-        new DefaultBackendFactory(fallback, refusals: RefusingEverything())
+        new DefaultBackendFactory(fallback, refusals: Refusing())
             .CreateFor(BuildDevice("TCPIP0::host::5025::SOCKET"))
             .ShouldBeOk()
             .ShouldBeSameAs(fallback);
@@ -262,13 +262,16 @@ public sealed class DefaultBackendFactoryTests
             vxi11Backend: new MarkerBackend("vxi11"),
             serialBackend: new MarkerBackend("serial"),
             asrlBoardBackend: new MarkerBackend("board"),
-            refusals: RefusingEverything()
+            refusals: Refusing()
         );
 
-    private static SimulationRefusals RefusingEverything()
+    private static SimulationRefusals Refusing()
     {
         var refusals = new SimulationRefusals();
-        refusals.RefuseAllUntilSessionIsRead(new SimulationDoubt("unreadable", "repair it"));
+        refusals.Refuse(
+            DeviceName.From("d").ShouldBeOk(),
+            new SimulationDoubt("unreadable", "repair it")
+        );
         return refusals;
     }
 

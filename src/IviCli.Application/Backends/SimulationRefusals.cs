@@ -9,17 +9,15 @@ namespace IviCli.Application.Backends;
 public sealed record SimulationDoubt(string Cause, string Remedy);
 
 /// <summary>
-/// The devices a simulation was asked for, by a binding in the session or by
-/// the environment, without its being readable. An
+/// The devices a simulation was asked for by name, by a binding in the session
+/// or by the environment, without its being readable. An
 /// <see cref="IBackendFactory"/> does not connect such a device to its
 /// instrument: the user believes that nothing real is listening
-/// (ADR 0026 §18).
+/// (ADR 0026 §18). Every other device connects as if nothing were simulated.
 /// </summary>
 public sealed class SimulationRefusals
 {
     private readonly ConcurrentDictionary<DeviceName, SimulationDoubt> _devices = new();
-    private volatile SimulationDoubt? _environment;
-    private volatile SimulationDoubt? _session;
 
     /// <summary>
     /// The error for connecting <paramref name="device"/> to its instrument,
@@ -27,7 +25,7 @@ public sealed class SimulationRefusals
     /// </summary>
     public SimulationUnreadable? For(Device device)
     {
-        var doubt = _devices.GetValueOrDefault(device.Name) ?? _session ?? _environment;
+        var doubt = DoubtAbout(device.Name);
         return doubt is null ? null : new SimulationUnreadable(device.Name, device.Resource, doubt);
     }
 
@@ -39,16 +37,4 @@ public sealed class SimulationRefusals
 
     /// <summary>Withdraws the refusal of one device's own scenario.</summary>
     public void Settle(DeviceName device) => _devices.TryRemove(device, out _);
-
-    /// <summary>
-    /// Refuses every device for the life of the process: the environment asks
-    /// for a simulation without naming a device it can apply to.
-    /// </summary>
-    public void RefuseAllForEnvironment(SimulationDoubt doubt) => _environment = doubt;
-
-    /// <summary>Refuses every device until the session has been read.</summary>
-    public void RefuseAllUntilSessionIsRead(SimulationDoubt doubt) => _session = doubt;
-
-    /// <summary>Withdraws <see cref="RefuseAllUntilSessionIsRead"/>.</summary>
-    public void SessionWasRead() => _session = null;
 }

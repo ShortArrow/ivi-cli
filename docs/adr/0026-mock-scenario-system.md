@@ -496,29 +496,41 @@ was missing or damaged, when `session.json` could not be read, or when
 `IVICLI_SCENARIO` named nothing usable. `ivicli` printed at most a warning,
 so a command meant for the simulation reached hardware.
 
-**Decision.** When a simulation is asked for and cannot be read, the device
-it may concern is not connected:
+**Decision.** When a simulation is asked for by naming a device, and cannot be
+read, that device is not connected. No other device is stopped: simulating one
+instrument does not take the others away.
 
 - A device bound to a scenario that cannot be loaded is refused. So is the
   device `IVICLI_SCENARIO` applies to when it names no loadable scenario.
-- Every device the environment gives no scenario is refused while
-  `session.json` exists and cannot be read, or is empty, since it says which
-  devices are simulated. A missing file means, as before, that it simulates
-  nothing; deleting it under a running gateway therefore clears the bindings
-  it held, one that `IVICLI_SCENARIO` recorded there included.
-- Every device without a scenario of its own is refused when
-  `IVICLI_SCENARIO` is set and names no registered device to apply to:
-  `IVICLI_SCENARIO_FOR` is invalid or names an unknown device, or is unset
-  with no registered current device.
+- Saving the session also writes the names of the devices that have a scenario
+  to `session.simulated.txt` beside it. While `session.json` exists and cannot
+  be read, or is empty, the devices named there are refused and the others
+  connect, with a warning. A missing `session.json` means, as before, that it
+  simulates nothing; deleting it under a running gateway therefore clears the
+  bindings it held, one that `IVICLI_SCENARIO` recorded there included.
+- When neither file tells, every device connects, with a warning. That is also
+  the case after an upgrade until the session is saved again. A device that was
+  simulated then reaches its instrument; stopping every instrument because one
+  of them may have been simulated was the worse failure.
+- `IVICLI_SCENARIO` that names no registered device to apply to
+  (`IVICLI_SCENARIO_FOR` is invalid or names an unknown device, or is unset
+  with no registered current device) logs a warning and simulates no
+  registered device.
+
+`session.simulated.txt` holds device names, which `config.toml` holds too, and
+is created like it, not for the user alone: a gateway under another account
+cannot read `session.json` (ADR 0017 §4). A new name is written before the
+session and a removed one after it, so a save cut short can only name a device
+too many. Deleting `session.json` by hand leaves the names until the next save.
 
 The error names the address that was not reached and what settles it. A
 command fails with the configuration exit code; `visa status` reports the
-device offline. A gateway does not open the device for its client, and its
-log says why. When a file becomes unreadable under a running gateway, a
-device that answers from a scenario goes on doing so, and any other is not
-connected again until the file is repaired. A connection to the instrument
-that is open or pooled (ADR 0038) is used until it is dropped. The Management API reads the
-simulations when it starts, so it is restarted after a repair.
+device offline. A gateway does not open a refused device for its client, and
+its log says why. When `session.json` becomes unreadable under a running
+gateway, a device that answers from a scenario goes on doing so. A connection
+to the instrument that is open or pooled (ADR 0038) is used until it is
+dropped. The Management API reads the simulations when it starts, so it is
+restarted after a repair.
 
 `mock scenario remove` refuses while a device is bound to the scenario, and
 when the session cannot say whether one is.

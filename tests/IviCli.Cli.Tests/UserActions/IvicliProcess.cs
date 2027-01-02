@@ -21,6 +21,9 @@ public sealed class IvicliProcess : IDisposable
     /// <summary>The file that says which device is bound to which scenario.</summary>
     public string SessionFile => Path.Combine(_home, "config", "session.json");
 
+    /// <summary>The names of the simulated devices, for when the session cannot be read.</summary>
+    public string SimulatedDevicesFile => Path.Combine(_home, "config", "session.simulated.txt");
+
     /// <summary>The file of the scenario <paramref name="name"/>.</summary>
     public string ScenarioFile(string name) =>
         Path.Combine(_home, "config", "scenarios", name + ".toml");

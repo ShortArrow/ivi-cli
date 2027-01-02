@@ -213,15 +213,14 @@ public sealed class SessionScenarioBindingRefresherTests
     }
 
     [Fact]
-    public async Task Every_device_stays_refused_until_the_session_can_be_read()
+    public async Task A_device_the_unreadable_session_simulates_is_refused_until_it_can_be_read()
     {
         var refusals = new SimulationRefusals();
-        refusals.RefuseAllUntilSessionIsRead(new SimulationDoubt("unreadable", "repair it"));
-        var sessions = new FakeSessionStore();
+        var sessions = new FakeSessionStore(SessionWith("a"));
         sessions.FailNextLoadWith("still damaged");
         var refresher = new SessionScenarioBindingRefresher(
             new FakeBackend(),
-            new FakeScenarioStore(),
+            new FakeScenarioStore(new[] { SingleRuleScenario("a", "*IDN?", "A") }),
             sessions,
             NullLogger<SessionScenarioBindingRefresher>.Instance,
             refusals
@@ -253,7 +252,7 @@ public sealed class SessionScenarioBindingRefresherTests
     }
 
     [Fact]
-    public async Task A_session_that_becomes_unreadable_refuses_a_device_without_a_scenario()
+    public async Task A_session_that_becomes_unreadable_leaves_a_device_it_does_not_simulate_alone()
     {
         var refusals = new SimulationRefusals();
         var sessions = new FakeSessionStore();
@@ -270,6 +269,37 @@ public sealed class SessionScenarioBindingRefresherTests
         sessions.FailNextLoadWith("damaged");
         await refresher.RefreshAsync(Dev(), CancellationToken.None);
 
+        refusals.For(Dev()).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_scenario_the_session_could_not_record_is_loaded_once_it_is_restored()
+    {
+        var refusals = new SimulationRefusals();
+        var scenarios = new FakeScenarioStore();
+        var refresher = new SessionScenarioBindingRefresher(
+            new FakeBackend(),
+            scenarios,
+            new FakeSessionStore(),
+            NullLogger<SessionScenarioBindingRefresher>.Instance,
+            refusals
+        );
+        await refresher.ReconcileAsync(
+            DevName(),
+            ScnName("a"),
+            CancellationToken.None,
+            "IVICLI_SCENARIO"
+        );
+        refresher.KeepWithoutSession(DevName(), ScnName("a"));
         refusals.For(Dev()).ShouldNotBeNull();
+
+        await scenarios.SaveAsync(
+            SingleRuleScenario("a", "*IDN?", "A"),
+            false,
+            CancellationToken.None
+        );
+        await refresher.RefreshAsync(Dev(), CancellationToken.None);
+
+        refusals.For(Dev()).ShouldBeNull();
     }
 }

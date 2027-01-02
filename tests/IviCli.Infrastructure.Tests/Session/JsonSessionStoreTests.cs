@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.IO.Abstractions;
 using System.IO.Abstractions.TestingHelpers;
 using IviCli.Application.Session;
 using IviCli.Domain.Devices;
@@ -177,5 +178,73 @@ public class JsonSessionStoreTests
 
         // When / Then
         await Should.ThrowAsync<OperationCanceledException>(() => store.LoadAsync(cts.Token));
+    }
+
+    [Fact]
+    public async Task The_simulated_devices_are_known_when_the_session_is_damaged()
+    {
+        var fs = new MockFileSystem();
+        var store = new JsonSessionStore(fs, Path);
+        var psu1 = DeviceName.From("psu1").ShouldBeOk();
+        var demo = ScenarioName.From("demo").ShouldBeOk();
+        (
+            await store.SaveAsync(
+                SessionState.Empty.BindScenario(psu1, demo),
+                CancellationToken.None
+            )
+        ).ShouldBeOk();
+        await fs.File.WriteAllTextAsync(Path, "{broken", CancellationToken.None);
+
+        (await store.LoadSimulatedDevicesAsync(CancellationToken.None)).ShouldBe([psu1]);
+
+        (await store.SaveAsync(SessionState.Empty, CancellationToken.None)).ShouldBeOk();
+        (await store.LoadSimulatedDevicesAsync(CancellationToken.None)).ShouldBeEmpty();
+    }
+
+    /// <summary>A directory in the place of a file makes writing it fail.</summary>
+    [Fact]
+    public async Task A_device_whose_deactivation_could_not_be_saved_is_still_known_as_simulated()
+    {
+        using var home = new TemporaryDirectory();
+        var store = new JsonSessionStore(new FileSystem(), home.File("session.json"));
+        var psu1 = DeviceName.From("psu1").ShouldBeOk();
+        var demo = ScenarioName.From("demo").ShouldBeOk();
+        var bound = SessionState.Empty.BindScenario(psu1, demo);
+        (await store.SaveAsync(bound, CancellationToken.None)).ShouldBeOk();
+        File.Delete(home.File("session.json"));
+        Directory.CreateDirectory(home.File("session.json"));
+
+        (await store.SaveAsync(SessionState.Empty, CancellationToken.None))
+            .ShouldBeError()
+            .ShouldBeOfType<SessionStoreWriteFailure>();
+
+        (await store.LoadSimulatedDevicesAsync(CancellationToken.None)).ShouldBe([psu1]);
+    }
+
+    [Fact]
+    public async Task Only_a_new_scenario_needs_the_names_to_be_written()
+    {
+        using var home = new TemporaryDirectory();
+        Directory.CreateDirectory(home.File("session.simulated.txt"));
+        var store = new JsonSessionStore(new FileSystem(), home.File("session.json"));
+        var psu1 = DeviceName.From("psu1").ShouldBeOk();
+        var current = SessionState.Empty with { CurrentDevice = psu1 };
+
+        (await store.SaveAsync(current, CancellationToken.None)).ShouldBeOk();
+        (
+            await store.SaveAsync(
+                current.BindScenario(psu1, ScenarioName.From("demo").ShouldBeOk()),
+                CancellationToken.None
+            )
+        ).ShouldBeError();
+    }
+
+    private sealed class TemporaryDirectory : IDisposable
+    {
+        private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("ivicli-");
+
+        public string File(string name) => System.IO.Path.Combine(_directory.FullName, name);
+
+        public void Dispose() => _directory.Delete(recursive: true);
     }
 }
