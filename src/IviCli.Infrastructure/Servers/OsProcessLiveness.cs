@@ -4,26 +4,17 @@ using IviCli.Application.Servers;
 namespace IviCli.Infrastructure.Servers;
 
 /// <summary>
-/// <see cref="IProcessLiveness"/> that asks the operating system whether a
-/// process with the id exists.
+/// <see cref="IProcessLiveness"/> that asks the operating system, through
+/// <see cref="RecordedProcess"/>. A process that may be the writer but
+/// cannot be read counts as running.
 /// </summary>
-public sealed class OsProcessLiveness : IProcessLiveness
+public sealed class OsProcessLiveness(Func<Process, string>? readStart = null) : IProcessLiveness
 {
     /// <inheritdoc/>
-    public bool IsAlive(int processId)
+    public bool IsAlive(ServerProcessEntry entry)
     {
-        try
-        {
-            using var process = Process.GetProcessById(processId);
-            return !process.HasExited;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
+        var lookup = RecordedProcess.Find(entry, readStart);
+        (lookup as RunningProcess)?.Process.Dispose();
+        return lookup is not EndedProcess;
     }
 }

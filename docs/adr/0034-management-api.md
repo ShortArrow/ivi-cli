@@ -78,15 +78,28 @@ server. The WebSocket error event of ADR 0035 carries the same messages.
 
 CLI verbs (`src/IviCli.Cli/Commands/ApiCommand.cs`):
 
-- `ivicli api start [--port 8080] [--bind 127.0.0.1]` — foreground
-  listener. Writes a PID file via the existing `IServerProcessRegistry`
-  under the reserved `ServerName` **`ivi-management-api`** so a
-  sibling `api stop` can locate the running process. Cleans up the
-  PID on exit. Cancellation token (Ctrl+C) propagates through the
-  `IHost.RunAsync(ct)` cast.
-- `ivicli api stop` — reads the reserved PID, sends a graceful exit
-  (CloseMainWindow on Windows, Kill non-tree on POSIX) with a 5 s
-  grace window, then force-kills. Stale PID files clean up.
+- `ivicli api start [--port 8080] [--bind 127.0.0.1]` runs a foreground
+  listener. It writes a PID file through the existing
+  `IServerProcessRegistry` under the reserved `ServerName`
+  **`ivi-management-api`** once the listener is serving. A sibling
+  `api stop` uses it to locate the running process. On exit, it removes
+  the record only if it is still its own. Two listeners on different
+  ports still share one record, so `api stop` stops the one that started
+  last.
+  The cancellation token (Ctrl+C) stops the host.
+- `ivicli api stop` reads the reserved PID and looks for the process that
+  wrote the record. The record holds the start of that process: on Linux
+  in clock ticks since a boot, because a start time there moves when the
+  clock is set, and elsewhere as a time. A process with another start is
+  another program. The command leaves it alone, removes the stale record,
+  and says the server was not running. A process that this user may not
+  read counts as another program unless its name is `ivicli` or hidden; then
+  the command keeps the record and fails. A record without a start, as
+  0.6.0 wrote it, is compared by time: a process that started more than a
+  minute after it is another program.
+  On Windows the command asks for a graceful exit with `CloseMainWindow`
+  and force-kills after five seconds. On POSIX it kills the process
+  immediately.
 
 Default bind = `127.0.0.1`. Non-loopback bind logs a Warning that
 authentication is not implemented in v1 (see §5).

@@ -615,7 +615,7 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | SV-stop-02 | gw not running, no PID file | `server stop gw` | error "not running", non-zero *(docs silent on the not-running error message)* | StopServerCommandHandlerTests.HandleAsync_fails_with_NotRunning_when_no_pid_file | no | |
 | SV-stop-03 | no gw in config | `server stop gw` | error "no such server" *(docs silent)* | StopServerCommandHandlerTests.HandleAsync_fails_with_Unknown_when_server_absent_from_config | no | |
 | SV-stop-04 | stale PID file after crash, PID dead | `server stop gw` | stale file cleared; told it was not running *(docs silent)* | — | no | |
-| SV-stop-05 | stale PID file after crash, PID reused by an unrelated process | `server stop gw` | unrelated process left alone; stale file cleared; told it was not running *(docs silent)* | — | yes | DATA, UNTRUE |
+| SV-stop-05 | stale PID file after crash, PID reused by an unrelated process | `server stop gw` | unrelated process left alone; stale file cleared; told it was not running *(docs silent)* | StopCommandProcessIdentityTests.A_program_that_started_after_the_record_is_left_alone | no | DATA, UNTRUE |
 | SV-stop-06 | gw running, then `server remove gw` | `server stop gw` | stops the still-running process *(docs silent)* | — | yes | UNTRUE |
 | SV-stop-07 | invalid name | `server stop "bad!"` | error invalid name *(docs silent on the invalid-name message)* | StopServerCommandHandlerTests.HandleAsync_fails_with_InvalidName_when_name_is_garbage | no | |
 | SV-stop-08 | gw started twice (SV-start-04) | `server stop gw` | stops the running instance *(docs silent)* | — | yes | UNTRUE |
@@ -627,7 +627,7 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | SV-status-02 | gw running | `server status` | gw [running pid N] *(docs silent on the running-pid output format)* | — | no | |
 | SV-status-03 | gw stopped | `server status` | gw [stopped] *(docs silent on the stopped output format)* | — | no | |
 | SV-status-04 | stale PID, process dead | `server status` | gw marked stale / not running *(docs silent on stale-PID handling)* | — | no | |
-| SV-status-05 | stale PID reused by unrelated process | `server status` | gw not running *(docs silent on PID-reuse handling)* | — | yes | UNTRUE |
+| SV-status-05 | stale PID reused by unrelated process | `server status` | gw not running *(docs silent on PID-reuse handling)* | RecordedProcessTests.A_process_wrote_the_record_unless_it_started_later (the decision only; not the output) | no | UNTRUE |
 | SV-status-06 | first instance running, second `start` failed on port | `server status` | gw [running pid of first] *(docs silent on the running PID)* | — | yes | UNTRUE |
 | SV-status-07 | config invalid | `server status` | config error, non-zero | — | no | |
 
@@ -655,8 +655,8 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | AP-start-06 | no tokens | `--bind` non-loopback without `--allow-anonymous` | refused before binding with a remediation message | ApiStartGateTests.A_non_loopback_start_without_tokens_is_refused_as_a_usage_error (the decision only; not the message) | no | |
 | AP-start-07 | no tokens | `--bind` non-loopback `--allow-anonymous` | listener starts, anonymous allowed | — | no | |
 | AP-start-08 | port already used by another program | `api start` | error naming the port, non-zero exit *(docs silent on the port-naming error message)* | — | no | |
-| AP-start-09 | one `api start` already running | second `api start` (same port) | second fails; first keeps running and `api stop` still stops it *(docs silent)* | — | yes | UNTRUE |
-| AP-start-10 | running | Ctrl+C | listener stops, exit 0, PID record removed *(docs silent on exit code)* | — | no | |
+| AP-start-09 | one `api start` already running | second `api start` (same port) | second fails; first keeps running and `api stop` still stops it *(docs silent)* | ApiStartRecordTests.A_start_whose_port_is_taken_leaves_the_running_listeners_record (the record only; not a stop afterwards) | no | UNTRUE |
+| AP-start-10 | running | Ctrl+C | listener stops, exit 0, PID record removed *(docs silent on exit code)* | ApiStartRecordTests.A_listener_that_ends_removes_its_own_record (ended by cancellation, not by Ctrl+C) | no | |
 | AP-start-11 | any | `--tls` alone (no cert, no self-signed) | error: needs cert or self-signed *(docs silent on the error wording)* | TlsConfigTests.From_enabled_with_neither_cert_nor_selfSigned_fails | no | |
 | AP-start-12 | any | `--tls --tls-self-signed` | HTTPS on `8443`, warning `dev only` | TlsCertificateLoaderTests.Load_self_signed_returns_a_valid_24h_cert (loader only) | no | |
 | AP-start-13 | any configuration | `api start --tls --tls-cert x.pem --tls-self-signed` | error: choose one *(docs silent on the error message)* | TlsConfigTests.From_enabled_with_both_cert_and_selfSigned_fails | no | |
@@ -680,7 +680,7 @@ Skipped: JSON vs table and two devices do not apply to `api start`.
 | AP-stop-01 | listener running | `api stop` | listener ends, `Management API stopped.`, exit `0` *(docs silent on the confirmation message)* | — | no | |
 | AP-stop-02 | nothing running, no PID record | `api stop` | `not running`, non-zero exit *(docs silent on the not-running error message)* | — | no | |
 | AP-stop-03 | stale PID record, process gone | `api stop` | stale record cleaned, says it was not running *(docs silent on the not-running message)* | — | no | |
-| AP-stop-04 | stale PID record whose PID now belongs to an unrelated program | `api stop` | unrelated program untouched; reports not running *(docs silent on the unrelated-process safety and report)* | — | yes | DATA, UNTRUE |
+| AP-stop-04 | stale PID record whose PID now belongs to an unrelated program | `api stop` | unrelated program untouched; reports not running | StopCommandProcessIdentityTests.A_program_that_started_after_the_record_is_left_alone | no | DATA, UNTRUE |
 | AP-stop-05 | stopped | `api stop` again | `not running` *(docs silent)* | — | no | |
 
 Skipped: there are no flags; the output has one form.

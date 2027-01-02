@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Abstractions.TestingHelpers;
 using IviCli.Application.Servers;
 using IviCli.Domain;
@@ -34,6 +35,41 @@ public class FilePidRegistryTests
         entry.ShouldNotBeNull();
         entry!.ProcessId.ShouldBe(4242);
         entry.StartedAt.ShouldBe(startedAt);
+    }
+
+    [Fact]
+    public async Task A_record_identifies_the_process_it_was_written_for()
+    {
+        var registry = new FilePidRegistry(new MockFileSystem(), Dir);
+        await registry.WriteAsync(
+            Name("gw"),
+            Environment.ProcessId,
+            DateTimeOffset.UtcNow,
+            TestContext.Current.CancellationToken
+        );
+
+        var entry = (
+            await registry.ReadAsync(Name("gw"), TestContext.Current.CancellationToken)
+        ).ShouldBeOk();
+
+        using var self = Process.GetCurrentProcess();
+        entry!.ProcessStart.ShouldBe(ProcessStart.Read(self));
+    }
+
+    [Fact]
+    public async Task A_record_written_by_0_6_0_is_read_without_a_process_start()
+    {
+        var fs = new MockFileSystem();
+        fs.AddDirectory(Dir);
+        fs.AddFile(Dir + "/gw.pid", new MockFileData("4242\t2027-01-01T12:00:00.0000000+00:00"));
+        var registry = new FilePidRegistry(fs, Dir);
+
+        var entry = (
+            await registry.ReadAsync(Name("gw"), TestContext.Current.CancellationToken)
+        ).ShouldBeOk();
+
+        entry!.ProcessId.ShouldBe(4242);
+        entry.ProcessStart.ShouldBeNull();
     }
 
     [Fact]

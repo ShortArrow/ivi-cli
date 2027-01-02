@@ -42,8 +42,17 @@ public interface IServerProcessRegistry
     );
 }
 
-/// <summary>A single registry entry — the PID file's payload.</summary>
-public sealed record ServerProcessEntry(ServerName Name, int ProcessId, DateTimeOffset StartedAt);
+/// <summary>
+/// A single registry entry — the PID file's payload. <paramref name="ProcessStart"/>
+/// tells the process from a later one with the same id; it is
+/// <see langword="null"/> in a record written by 0.6.0 or earlier.
+/// </summary>
+public sealed record ServerProcessEntry(
+    ServerName Name,
+    int ProcessId,
+    DateTimeOffset StartedAt,
+    string? ProcessStart = null
+);
 
 /// <summary>Error variants for <see cref="IServerProcessRegistry"/>.</summary>
 public abstract record ServerProcessRegistryError : IviError

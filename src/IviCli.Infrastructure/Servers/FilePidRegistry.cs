@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO.Abstractions;
 using IviCli.Application.Servers;
@@ -11,8 +13,9 @@ namespace IviCli.Infrastructure.Servers;
 /// File-backed <see cref="IServerProcessRegistry"/>. Each running gateway
 /// writes a one-line PID file at
 /// <c>&lt;state-dir&gt;/&lt;server-name&gt;.pid</c> with format
-/// <c>&lt;pid&gt;\t&lt;iso8601-utc&gt;</c>. The directory is created on
-/// first write.
+/// <c>&lt;pid&gt;\t&lt;iso8601-utc&gt;\t&lt;process-start&gt;</c>, where the
+/// last field is <see cref="ProcessStart"/>. Records of 0.6.0 and earlier lack
+/// it. The directory is created on first write.
 /// </summary>
 public sealed class FilePidRegistry : IServerProcessRegistry
 {
@@ -48,6 +51,10 @@ public sealed class FilePidRegistry : IServerProcessRegistry
                 CultureInfo.InvariantCulture,
                 $"{processId}\t{startedAt.ToUniversalTime():O}"
             );
+            if (ReadStart(processId) is { } start)
+            {
+                line += $"\t{start}";
+            }
             _fs.File.WriteAllText(path, line);
             return Task.FromResult(Result.Success<Unit, ServerProcessRegistryError>(Unit.Value));
         }
@@ -90,7 +97,7 @@ public sealed class FilePidRegistry : IServerProcessRegistry
         }
         var parts = raw.Trim().Split('\t');
         if (
-            parts.Length != 2
+            parts.Length is not (2 or 3)
             || !int.TryParse(
                 parts[0],
                 NumberStyles.Integer,
@@ -113,7 +120,7 @@ public sealed class FilePidRegistry : IServerProcessRegistry
         }
         return Task.FromResult(
             Result.Success<ServerProcessEntry?, ServerProcessRegistryError>(
-                new ServerProcessEntry(name, pid, startedAt)
+                new ServerProcessEntry(name, pid, startedAt, parts.Length == 3 ? parts[2] : null)
             )
         );
     }
@@ -202,6 +209,20 @@ public sealed class FilePidRegistry : IServerProcessRegistry
                 builder.ToImmutable()
             )
         );
+    }
+
+    private static string? ReadStart(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return ProcessStart.Read(process);
+        }
+        catch (Exception ex)
+            when (ex is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            return null;
+        }
     }
 
     private string PathFor(ServerName name) =>

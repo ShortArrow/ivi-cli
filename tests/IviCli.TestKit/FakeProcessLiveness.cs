@@ -14,5 +14,5 @@ public sealed class FakeProcessLiveness : IProcessLiveness
     }
 
     /// <inheritdoc/>
-    public bool IsAlive(int processId) => _alive.Contains(processId);
+    public bool IsAlive(ServerProcessEntry entry) => _alive.Contains(entry.ProcessId);
 }

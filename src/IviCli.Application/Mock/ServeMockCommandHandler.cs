@@ -224,10 +224,7 @@ public sealed class ServeMockCommandHandler
         await _registry.ReadAsync(name, ct) switch
         {
             Result<ServerProcessEntry?, ServerProcessRegistryError>.Ok { Value: { } entry }
-                when _liveness.IsAlive(entry.ProcessId) => new ServeMockServerRunning(
-                name,
-                entry.ProcessId
-            ),
+                when _liveness.IsAlive(entry) => new ServeMockServerRunning(name, entry.ProcessId),
             Result<ServerProcessEntry?, ServerProcessRegistryError>.Ok => null,
             Result<ServerProcessEntry?, ServerProcessRegistryError>.Error err =>
                 new ServeMockRegistryFailure(err.Err),

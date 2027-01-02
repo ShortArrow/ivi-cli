@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Net;
 using System.Runtime.InteropServices;
@@ -12,6 +13,7 @@ using IviCli.Domain;
 using IviCli.Domain.Auth;
 using IviCli.Domain.Configuration;
 using IviCli.Domain.Servers;
+using IviCli.Infrastructure.Servers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -206,14 +208,6 @@ public static class ApiCommand
                     }
                 }
 
-                var pid = Environment.ProcessId;
-                _ = await registry.WriteAsync(
-                    ServerName.ManagementApi,
-                    pid,
-                    DateTimeOffset.UtcNow,
-                    ct
-                );
-
                 var scheme = tlsCfg.Enabled ? "https" : "http";
                 logger.LogInformation(
                     "Management API listening on {Scheme}://{Bind}:{Port}",
@@ -224,7 +218,7 @@ public static class ApiCommand
 
                 try
                 {
-                    var app = IviCliApiBuilder.Build(
+                    await using var app = IviCliApiBuilder.Build(
                         services,
                         bindAddr,
                         port,
@@ -237,7 +231,15 @@ public static class ApiCommand
                         // picked up on the next handshake, no restart.
                         _ = Task.Run(() => rotation.RunAsync(ct), ct);
                     }
-                    await ((IHost)app).RunAsync(ct);
+                    await app.StartAsync(ct);
+                    // Only now does the port belong to this process.
+                    _ = await registry.WriteAsync(
+                        ServerName.ManagementApi,
+                        Environment.ProcessId,
+                        DateTimeOffset.UtcNow,
+                        ct
+                    );
+                    await app.WaitForShutdownAsync(ct);
                     return ExitCodeMapper.Success;
                 }
                 catch (OperationCanceledException)
@@ -246,14 +248,27 @@ public static class ApiCommand
                 }
                 finally
                 {
-                    _ = await registry.DeleteAsync(
-                        ServerName.ManagementApi,
-                        CancellationToken.None
-                    );
+                    await DeleteOwnRecordAsync(registry);
                 }
             }
         );
         return cmd;
+    }
+
+    /// <summary>
+    /// Removes the record of the running listener, unless another listener
+    /// has written its own since.
+    /// </summary>
+    private static async Task DeleteOwnRecordAsync(IServerProcessRegistry registry)
+    {
+        if (
+            await registry.ReadAsync(ServerName.ManagementApi, CancellationToken.None)
+                is Result<ServerProcessEntry?, ServerProcessRegistryError>.Ok { Value: { } entry }
+            && entry.ProcessId == Environment.ProcessId
+        )
+        {
+            _ = await registry.DeleteAsync(ServerName.ManagementApi, CancellationToken.None);
+        }
     }
 
     private static Result<TlsConfig, TlsConfigError> BuildEffectiveTlsConfig(
@@ -324,30 +339,46 @@ public static class ApiCommand
                     Console.Error.WriteLine("error: Management API is not running.");
                     return ExitCodeMapper.DeviceError;
                 }
-                try
+                var lookup = RecordedProcess.Find(entry);
+                if (lookup is InaccessibleProcess)
                 {
-                    using var process = Process.GetProcessById(entry.ProcessId);
-                    SignalGracefulExit(process);
-                    if (!process.WaitForExit(5000))
-                    {
-                        process.Kill(entireProcessTree: true);
-                    }
-                    _ = await registry.DeleteAsync(ServerName.ManagementApi, ct);
-                    Console.WriteLine("Management API stopped.");
-                    return ExitCodeMapper.Success;
+                    return ReportInaccessible(entry);
                 }
-                catch (ArgumentException)
+                using var process = (lookup as RunningProcess)?.Process;
+                if (process is null)
                 {
-                    // Process is already gone — clean up the stale PID file.
                     _ = await registry.DeleteAsync(ServerName.ManagementApi, ct);
                     Console.WriteLine(
                         "Management API was not running (cleaned up stale PID file)."
                     );
                     return ExitCodeMapper.Success;
                 }
+                try
+                {
+                    SignalGracefulExit(process);
+                    if (!process.WaitForExit(5000))
+                    {
+                        process.Kill(entireProcessTree: false);
+                    }
+                }
+                catch (Win32Exception)
+                {
+                    return ReportInaccessible(entry);
+                }
+                _ = await registry.DeleteAsync(ServerName.ManagementApi, ct);
+                Console.WriteLine("Management API stopped.");
+                return ExitCodeMapper.Success;
             }
         );
         return cmd;
+    }
+
+    private static int ReportInaccessible(ServerProcessEntry entry)
+    {
+        Console.Error.WriteLine(
+            $"error: this user may not stop process {entry.ProcessId}, which may be the Management API; its PID file is kept."
+        );
+        return ExitCodeMapper.DeviceError;
     }
 
     private static void SignalGracefulExit(Process process)
