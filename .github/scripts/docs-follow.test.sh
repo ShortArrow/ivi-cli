@@ -4,7 +4,9 @@
 # CHANGELOG; a change to the command reference or to a pinned output updates
 # the PRD and the CHANGELOG; a command added or removed updates the README;
 # a change to a file that decides what is stored or sent updates the privacy
-# policy; a Docs-Unaffected trailer lifts every rule but the bilingual pairs.
+# policy; a Docs-Unaffected trailer lifts every rule but the bilingual pairs;
+# a one-language mark in a commit's subject lets the page it touched change
+# alone.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
@@ -114,6 +116,72 @@ expect "trailer does not lift the pair rule" fail "docs: Edit PRD" "docs/PRD.md"
   "docs: Edit PRD
 
 Docs-Unaffected: wording only"
+
+# The marks are read from the commits, so these cases run on a real history.
+# expect_history <case name> <pass|fail> [<subject>|<message body>|<files>]...
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+repo="$work/repo"
+git init -q "$repo"
+mkdir -p "$repo/docs" "$repo/src"
+touch "$repo/README.md" "$repo/docs/README.jp.md" "$repo/docs/PRD.md" "$repo/docs/PRD.jp.md" "$repo/src/A.cs"
+git -C "$repo" add -A
+git -C "$repo" commit -qm "docs: Start"
+start="$(git -C "$repo" rev-parse HEAD)"
+expect_history() {
+  local name="$1" want="$2" commit subject body files file got=pass
+  shift 2
+  git -C "$repo" reset -q --hard "$start"
+  for commit in "$@"; do
+    IFS='|' read -r subject body files <<<"$commit"
+    for file in $files; do echo "$subject" >>"$repo/$file"; done
+    git -C "$repo" commit -qam "$subject" -m "$body"
+  done
+  (cd "$repo" && "$here/docs-follow.sh" "$start" HEAD) >"$work/out" 2>&1 || got=fail
+  if [ "$got" != "$want" ]; then
+    echo "FAIL: $name -> $got, want $want"
+    sed 's/^/    /' "$work/out"
+    failures=$((failures + 1))
+  fi
+}
+
+expect_history "[jp-only] lets a Japanese page change alone" pass \
+  "docs: Reword [jp-only]||docs/README.jp.md"
+expect_history "[jp-only] does not let an English page change alone" fail \
+  "docs: Reword [jp-only]||README.md"
+expect_history "[en-only] lets an English page change alone" pass \
+  "docs: Reword [en-only]||docs/PRD.md"
+expect_history "[en-only] does not let a Japanese page change alone" fail \
+  "docs: Reword [en-only]||docs/PRD.jp.md"
+expect_history "[wording-only] lets either page change alone" pass \
+  "docs: Reword [wording-only]||docs/PRD.md" "docs: Reword [wording-only]||docs/README.jp.md"
+expect_history "one unmarked commit to the same page ends the exemption" fail \
+  "docs: Reword [jp-only]||docs/PRD.jp.md" "docs: Add a rule||docs/PRD.jp.md"
+expect_history "a mark covers only the pages its commit touched" fail \
+  "docs: Reword [jp-only]||docs/README.jp.md" "docs: Add a rule||docs/PRD.jp.md"
+expect_history "a mark in the message body is no mark" fail \
+  "docs: Add a rule|Follows docs: Reword [jp-only]|docs/PRD.jp.md"
+expect_history "a mark lifts no other rule" fail \
+  "fix: Escape a quote [jp-only]||src/A.cs docs/README.jp.md"
+
+# A merge of main brings changes to the same page that passed the check there.
+git -C "$repo" reset -q --hard "$start"
+printf '%s\n' one two three four five six seven >"$repo/docs/PRD.jp.md"
+cp "$repo/docs/PRD.jp.md" "$repo/docs/PRD.md"
+git -C "$repo" commit -qam "docs: Add text"
+git -C "$repo" branch -qf topic
+sed -i 's/^one$/1/' "$repo/docs/PRD.jp.md" "$repo/docs/PRD.md"
+git -C "$repo" commit -qam "docs: Change both"
+git -C "$repo" branch -qf trunk
+git -C "$repo" checkout -q topic
+sed -i 's/^seven$/7/' "$repo/docs/PRD.jp.md"
+git -C "$repo" commit -qam "docs: Reword [jp-only]"
+git -C "$repo" merge -q --no-edit trunk
+if ! (cd "$repo" && "$here/docs-follow.sh" trunk HEAD) >"$work/out" 2>&1; then
+  echo "FAIL: a merge of main does not end the exemption -> fail, want pass"
+  sed 's/^/    /' "$work/out"
+  failures=$((failures + 1))
+fi
 
 # A renamed or moved source would silently stop guarding the privacy policy.
 root="$(cd "$here/../.." && pwd)"

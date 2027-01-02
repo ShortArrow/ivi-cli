@@ -30,6 +30,25 @@ public sealed class ApiTokenCommandParseExpiresTests
     }
 
     [Theory]
+    [InlineData("2027-01-02", 0, 0)]
+    [InlineData("2027-01-02T03:04", 3, 4)]
+    [InlineData("2027-01-02T03:04:00.5+00:00", 3, 4)]
+    [InlineData("2027-01-02T12:04:00+09:00", 3, 4)]
+    [InlineData("2027-01-02 03:04:00Z", 3, 4)]
+    public void An_instant_without_an_offset_is_utc(string raw, int hour, int minute)
+    {
+        var parsed = ApiTokenCommand.ParseExpiresAt(raw).ShouldNotBeNull().UtcDateTime;
+
+        (parsed.Date, parsed.Hour, parsed.Minute).ShouldBe(
+            (new DateTime(2027, 1, 2), hour, minute)
+        );
+    }
+
+    [Theory]
+    [InlineData("1.5")]
+    [InlineData("12:30")]
+    [InlineData("Dec 31")]
+    [InlineData("2147483647d")]
     [InlineData("")]
     [InlineData("garbage")]
     [InlineData("0d")]

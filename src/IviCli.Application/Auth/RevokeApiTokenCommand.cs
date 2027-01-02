@@ -6,7 +6,7 @@ namespace IviCli.Application.Auth;
 /// <summary>Command DTO for <c>ivicli api token revoke &lt;id&gt;</c>.</summary>
 public sealed record RevokeApiTokenCommand(string Id);
 
-/// <summary>Application handler that removes a token by id.</summary>
+/// <summary>Application handler that removes every token with an id.</summary>
 public sealed class RevokeApiTokenCommandHandler
 {
     private readonly IApiTokenStore _store;
@@ -17,41 +17,33 @@ public sealed class RevokeApiTokenCommandHandler
         _store = store;
     }
 
-    /// <summary>Returns the revoked token on success, or an error.</summary>
+    /// <summary>Returns the first token it removed on success, or an error.</summary>
     public async Task<Result<ApiToken, RevokeApiTokenError>> HandleAsync(
         RevokeApiTokenCommand command,
         CancellationToken ct
     )
     {
-        var loaded = await _store.LoadAsync(ct);
-        if (loaded is not Result<ApiTokenDocument, ApiTokenStoreError>.Ok { Value: var document })
-        {
-            var err = ((Result<ApiTokenDocument, ApiTokenStoreError>.Error)loaded).Err;
-            return Result.Failure<ApiToken, RevokeApiTokenError>(
-                new RevokeApiTokenStoreFailure(err)
-            );
-        }
         ApiToken? target = null;
-        foreach (var t in document.Tokens)
-        {
-            if (string.Equals(t.Id, command.Id, StringComparison.OrdinalIgnoreCase))
+        var update = await _store.UpdateAsync(
+            document =>
             {
-                target = t;
-                break;
-            }
+                target = document.Tokens.FirstOrDefault(t =>
+                    string.Equals(t.Id, command.Id, StringComparison.OrdinalIgnoreCase)
+                );
+                return target is null ? document : document.Remove(target.Id) ?? document;
+            },
+            ct
+        );
+        if (update is Result<ApiTokenDocument, ApiTokenStoreError>.Error err)
+        {
+            return Result.Failure<ApiToken, RevokeApiTokenError>(
+                new RevokeApiTokenStoreFailure(err.Err)
+            );
         }
         if (target is null)
         {
             return Result.Failure<ApiToken, RevokeApiTokenError>(
                 new RevokeApiTokenUnknown(command.Id)
-            );
-        }
-        var updated = document.Remove(target.Id) ?? document;
-        var save = await _store.SaveAsync(updated, ct);
-        if (save is Result<Unit, ApiTokenStoreError>.Error sErr)
-        {
-            return Result.Failure<ApiToken, RevokeApiTokenError>(
-                new RevokeApiTokenStoreFailure(sErr.Err)
             );
         }
         return Result.Success<ApiToken, RevokeApiTokenError>(target);

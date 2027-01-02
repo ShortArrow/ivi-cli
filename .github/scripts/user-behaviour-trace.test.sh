@@ -73,7 +73,9 @@ expect "file names in other cells are not tests" pass
 
 printf '| ID | Tests |\n|---|---|\n| VI-query-01 | Unrelated.Some_test |\n' >"$dir/doc.md"
 tests $'Unrelated.Some_test\t'
-expect "a document whose table lost its Pinned by column" "no table"
+expect "a document whose table lost its Pinned by column is still read" pass
+tests $'Other.Some_test\t'
+expect "a missing test in a table without the Pinned by column" "Unrelated.Some_test"
 
 doc ''
 tests "${all_tests[@]}" $'VisaQueryUserActions.Two_rows\tVI-query-01,VI-query-02'
@@ -97,13 +99,13 @@ doc '| VI-query-07 | psu1 \| psu2 | `y` | z | Gone.Named_test | no | |'
 expect "an escaped pipe before the cell" "Gone.Named_test"
 
 doc '| VI-query-07 | psu1 | psu2 | `y` | z | Gone.Named_test | no | |'
-expect "a row with a cell too many" "another number of cells"
+expect "a row with a cell too many" "Gone.Named_test"
 
 doc '
 | ID | Given | Tests |
 |---|---|---|
 | VI-read-01 | x | Gone.Named_test |'
-expect "one table of two without its Pinned by column" "lacks the column"
+expect "one table of two without its Pinned by column" "Gone.Named_test"
 
 doc '
 | ID | Pinned by |
@@ -121,16 +123,27 @@ doc " $row Gone.Named_test | no | |"
 expect "an indented row" "Gone.Named_test"
 
 doc 'VI-query-06 | x | `y` | z | Gone.Named_test | no |'
-expect "a row that does not start with a pipe" "does not start with a pipe"
+expect "a row that does not start with a pipe" "Gone.Named_test"
 
 doc '
 ID | Pinned by
 ---|---
 VI-read-01 | Gone.Named_test'
-expect "a table that does not start with a pipe" "does not start with a pipe"
+expect "a table that does not start with a pipe" "Gone.Named_test"
 
 doc '| VI-query-01 | x | `y` | z | — | no | |'
 expect "two rows with one ID" "VI-query-01 is the ID of two rows"
+
+doc 'Skipped: nothing.
+| VI-query-08 | x | `y` | z | Gone.Named_test | no | |'
+expect "a row after a line of text inside the table" "VI-query-08 names Gone.Named_test"
+
+doc 'See `Program.cs`, README.md and ASP.NET; the class is in VisaQueryUserActions.cs.
+- a list item | with a pipe'
+expect "file names and other words with a dot are not tests" pass
+
+printf 'No table here.\n' >"$dir/doc.md"
+expect "a document without rows" "no row with an ID"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures case(s) failed"

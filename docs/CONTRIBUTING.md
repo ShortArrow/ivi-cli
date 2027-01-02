@@ -39,7 +39,7 @@ All repository documentation is English-primary. Japanese mirrors (`*.jp.md`) ar
 
 The documents change in the same pull request as the code they describe. `.github/scripts/docs-follow.sh` fails a pull request, and a push, when:
 
-- the PRD, README, this file or the conformance document changes in one language only;
+- the PRD, README, this file or the conformance document changes in one language only. A page may change alone when the other language has nothing to follow: end the commit subject with `[jp-only]` for the Japanese page, `[en-only]` for the English page or `[wording-only]` for either, and this holds for a page only when every commit that touched it, merges aside, carries a mark for that page's language;
 - a `feat`, `fix` or `perf` change, or a breaking one, touches `src/` without an entry under `[Unreleased]` in `docs/CHANGELOG.md`;
 - `docs/cli-reference.md` changes without the PRD and the CHANGELOG, or a command is added or removed without the README's command map;
 - a `*FormatterTests.cs` changes an existing expected output without the PRD and the CHANGELOG.
@@ -54,7 +54,7 @@ Clean Architecture + DDD + handler-level CQRS (see [ADR 0003](adr/0003-architect
 
 xUnit v3 + Shouldly + Testably.Abstractions. Tests mirror `src/` 1:1 (`IviCli.<Layer>.Tests`). TDD (Red → Green → Refactor) is expected for behavioural changes.
 
-[user-behaviour.md](user-behaviour.md) lists what a user does and what should happen, and its "Pinned by" column names the tests for each row. A test that acts out a row through the real `ivicli` carries `[Trait("UserAction", "<row ID>")]`, and that row must name it; rows may also name ordinary tests, which carry no trait. Write a test's full name as `Class.Method`, or name a whole test class by its class name alone; if a test is renamed, update the rows that name it in the same pull request. `.github/scripts/user-behaviour-trace.sh`, run by `pr.yml`, fails on a name that does not exist, on a tagged test its row does not name, or on a table or row it cannot read. The check does not tell whether the test asserts what the row says; review owns that.
+[user-behaviour.md](user-behaviour.md) lists what a user does and what should happen, and its "Pinned by" column names the tests for each row. A test that acts out a row through the real `ivicli` carries `[Trait("UserAction", "<row ID>")]`, and that row must name it; rows may also name ordinary tests, which carry no trait. Write a test's full name as `Class.Method`, or name a whole test class by its class name alone; if a test is renamed, update the rows that name it in the same pull request. `.github/scripts/user-behaviour-trace.sh`, run by `pr.yml`, fails on a name that does not exist, on a tagged test its row does not name, or on two rows with the same ID. The check does not tell whether the test asserts what the row says; review owns that.
 
 Integration tests carry `[Trait("Category", "Integration")]`; they are skipped by default in the PR build, and run on `nightly.yml`.
 

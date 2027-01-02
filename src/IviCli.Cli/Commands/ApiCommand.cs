@@ -149,21 +149,17 @@ public static class ApiCommand
                 var port = parseResult.GetValue(portOpt)
                     ?? (tlsCfg.Enabled ? DefaultTlsPort : DefaultPort);
 
-                // Non-loopback gate (ADR 0036 §4): require at least one
-                // configured token unless the operator opts out explicitly.
                 var tokenStore = services.GetRequiredService<IApiTokenStore>();
-                var tokenLoad = await tokenStore.LoadAsync(ct);
-                var tokensConfigured =
-                    tokenLoad is Result<ApiTokenDocument, ApiTokenStoreError>.Ok { Value: var doc }
-                    && !doc.Tokens.IsDefaultOrEmpty;
-                if (!isLoopback && !tokensConfigured && !allowAnon)
+                var gate = ApiStartGate.Decide(
+                    await tokenStore.LoadAsync(ct),
+                    isLoopback,
+                    allowAnon
+                );
+                if (gate is not Result<bool, ApiStartRefusal>.Ok { Value: var anonymous })
                 {
-                    Console.Error.WriteLine(
-                        "error: non-loopback bind requires at least one API token "
-                            + "(create one with 'ivicli api token create') "
-                            + "or pass --allow-anonymous to opt out (ADR 0036)."
-                    );
-                    return ExitCodeMapper.UsageError;
+                    var refusal = ((Result<bool, ApiStartRefusal>.Error)gate).Err;
+                    Console.Error.WriteLine($"error: {refusal.Message}");
+                    return refusal.ExitCode;
                 }
 
                 // The middleware reads these flags via the API builder's
@@ -172,7 +168,7 @@ public static class ApiCommand
                 // the runtime values without a rebuild.
                 var authOptions = services.GetRequiredService<ApiAuthenticationOptions>();
                 authOptions.IsLoopback = isLoopback;
-                authOptions.AllowAnonymous = (isLoopback && !tokensConfigured) || allowAnon;
+                authOptions.AllowAnonymous = anonymous;
 
                 var registry = services.GetRequiredService<IServerProcessRegistry>();
                 var loggerFactory = services.GetRequiredService<ILoggerFactory>();
