@@ -39,7 +39,7 @@ internal static class SimulationStartup
         if (loaded is Result<SessionState, SessionStoreError>.Error { Err: var unreadable })
         {
             Log.Logger.Warning(
-                "no device is connected: cannot read the session file {Path}; repair it, make it readable for this account, or delete it, which clears every scenario binding and the current device",
+                "cannot read the session file {Path}, which says which devices are simulated; repair it, make it readable for this account, or delete it, which clears every scenario binding and the current device",
                 SessionFailureMessage.Path
             );
             refusals.RefuseAllUntilSessionIsRead(

@@ -147,7 +147,7 @@ public sealed class SessionScenarioBindingRefresher : IScenarioBindingRefresher
             return;
         }
         _logger.LogWarning(
-            "could not load scenario {Name} for device {Device}, which is not connected: {Reason}",
+            "could not load scenario {Name} for device {Device}: {Reason}",
             desired.Value,
             device.Value,
             reason
