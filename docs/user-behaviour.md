@@ -199,8 +199,8 @@ Skipped: JSON vs table (there is no output option); config dir not writable (que
 
 | ID | Given | When | Then (user expects) | Pinned by | Differs | Risk |
 |---|---|---|---|---|---|---|
-| VI-query-01 | device psu1 registered and answering | `visa query psu1 "*IDN?"` | response printed on stdout, exit 0 | QueryDeviceCommandHandlerTests.Handle_ExplicitDevice_ReturnsResponse (handler only) | no | |
-| VI-query-02 | current device set by `visa use` | `visa query "*IDN?"` | query goes to the current device, response printed, exit 0 | QueryDeviceCommandHandlerTests.Handle_ImplicitCurrentDevice_ReturnsResponse (handler only) | no | |
+| VI-query-01 | device psu1 registered and answering | `visa query psu1 "*IDN?"` | response printed on stdout, exit 0 | VisaQueryUserActions.An_explicit_alias_prints_the_response_and_exits_zero; QueryDeviceCommandHandlerTests.Handle_ExplicitDevice_ReturnsResponse (handler only) | no | |
+| VI-query-02 | current device set by `visa use` | `visa query "*IDN?"` | query goes to the current device, response printed, exit 0 | VisaQueryUserActions.The_current_device_answers_a_query_with_no_alias; QueryDeviceCommandHandlerTests.Handle_ImplicitCurrentDevice_ReturnsResponse (handler only) | no | |
 | VI-query-03 | no current device (first run, no config) | `visa query "*IDN?"` | error telling the user to run `visa use` or pass an alias; usage exit *(docs silent on the no-target error instructions)* | QueryDeviceCommandHandlerTests.Handle_NoTarget_ReturnsNoTarget (error kind only, not message) | no | |
 | VI-query-04 | any | `visa query` (no args) | usage error naming the missing argument, exit 2 *(docs silent on the missing-argument message)* | — | yes | |
 | VI-query-05 | current device set; user supplies a non-query SCPI command | `visa query "VOLT 5"` (no `?`) | rejected as not a query; nothing sent *(docs silent on whether nothing is sent)* | QueryDeviceCommandHandlerTests.Handle_InvalidScpi_ReturnsInvalidScpi | no | |

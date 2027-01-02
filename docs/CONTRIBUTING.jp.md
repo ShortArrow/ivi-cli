@@ -54,6 +54,8 @@ Clean Architecture + DDD + handler レベル CQRS（[ADR 0003](adr/0003-architec
 
 xUnit v3 + Shouldly + Testably.Abstractions。テストは `src/` と 1 対 1 で対応する構成にします（`IviCli.<Layer>.Tests`）。挙動変更には TDD（Red → Green → Refactor）を採用してください。
 
+[user-behaviour.md](user-behaviour.md) にはユーザーが行うことと期待される結果が記載されており、「Pinned by」列には各行のテストが記載されています。実際の `ivicli` を使って行を再現するテストには `[Trait("UserAction", "<row ID>")]` が付き、その行にはそのテストを記載する必要があります。行には通常のテストを記載することもでき、そのテストにはこの trait は付きません。テストの完全な名前は `Class.Method` として記載し、テストクラス全体を記載する場合はクラス名だけを記載します。テストの名前を変更した場合は、同じプルリクエストで、そのテストを記載している行も更新します。`.github/scripts/user-behaviour-trace.sh` は `pr.yml` によって実行され、存在しない名前、行に記載されていない trait 付きテスト、または同じ ID を持つ二つの行があると失敗します。このチェックでは、テストが行の内容をアサートしているかどうかは分からないため、その確認はレビューで行います。
+
 Integration テストには `[Trait("Category", "Integration")]` を付与します。Integration テストは PR ビルドでは既定でスキップされ、`nightly.yml` で実行されます。
 
 ## 品質保証とサポート範囲
