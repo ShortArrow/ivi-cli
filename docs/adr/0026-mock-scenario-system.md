@@ -515,7 +515,11 @@ instrument does not take the others away.
 - `IVICLI_SCENARIO` that names no registered device to apply to
   (`IVICLI_SCENARIO_FOR` is invalid or names an unknown device, or is unset
   with no registered current device) logs a warning and simulates no
-  registered device.
+  registered device. The current device is not known either while
+  `session.json` cannot be read, so set `IVICLI_SCENARIO_FOR` as well.
+- A gateway that could not save the scenario of `IVICLI_SCENARIO` in the
+  session keeps it until a scenario is activated for the device or the gateway
+  is restarted; `deactivate` does not reach it.
 
 `session.simulated.txt` holds device names, which `config.toml` holds too, and
 is created like it, not for the user alone: a gateway under another account

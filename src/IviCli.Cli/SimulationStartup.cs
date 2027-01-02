@@ -40,7 +40,7 @@ internal static class SimulationStartup
         if (loaded is Result<SessionState, SessionStoreError>.Error { Err: var unreadable })
         {
             Log.Logger.Warning(
-                "cannot read the session file {Path}, which says which devices are simulated; repair it, make it readable for this account, or delete it, which clears every scenario binding and the current device",
+                "cannot read the session file {Path}, which says which devices are simulated: those known from the last save are refused, any other connects to its instrument; repair it, make it readable for this account, or delete it, which clears every scenario binding and the current device",
                 SessionFailureMessage.Path
             );
             var doubt = SessionScenarioBindingRefresher.SessionUnreadable(
@@ -181,7 +181,7 @@ internal static class SimulationStartup
     private static SimulationDoubt Logged(SimulationDoubt doubt)
     {
         Log.Logger.Warning(
-            "a device may be simulated and is not connected: {Cause}. {Remedy}",
+            "cannot simulate a device as IVICLI_SCENARIO asks: {Cause}. {Remedy}",
             doubt.Cause,
             doubt.Remedy
         );
