@@ -49,13 +49,13 @@ public sealed class SessionScenarioBindingRefresher : IScenarioBindingRefresher
     /// <inheritdoc/>
     public async Task RefreshAsync(Device device, CancellationToken ct)
     {
-        if (
-            await _sessions.LoadAsync(ct)
-            is not Result<SessionState, SessionStoreError>.Ok { Value: var session }
-        )
+        var read = await _sessions.LoadAsync(ct);
+        if (read is Result<SessionState, SessionStoreError>.Error { Err: var unreadable })
         {
+            RefuseUnlessSimulated(device.Name, IviErrorMessages.Render(unreadable));
             return;
         }
+        var session = ((Result<SessionState, SessionStoreError>.Ok)read).Value;
         _refusals.SessionWasRead();
         var desired = session.GetActiveScenario(device.Name);
         if (desired is not null)
@@ -63,6 +63,29 @@ public sealed class SessionScenarioBindingRefresher : IScenarioBindingRefresher
             _unsaved.TryRemove(device.Name, out _);
         }
         await ReconcileAsync(device.Name, desired, ct);
+    }
+
+    /// <summary>
+    /// A device already answering from a scenario goes on doing so; any other
+    /// may have been given one that can no longer be read.
+    /// </summary>
+    private void RefuseUnlessSimulated(DeviceName device, string reason)
+    {
+        if (_fake.GetActiveScenario(device) is not null)
+        {
+            return;
+        }
+        _logger.LogWarning(
+            "cannot read whether device {Device} is simulated, so it is not connected: {Reason}",
+            device.Value,
+            reason
+        );
+        _refusals.RefuseAllUntilSessionIsRead(
+            new SimulationDoubt(
+                "the session, which says whether it is simulated, cannot be read",
+                reason
+            )
+        );
     }
 
     /// <summary>

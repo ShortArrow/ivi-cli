@@ -514,9 +514,10 @@ it may concern is not connected:
 The error names the address that was not reached and what settles it. A
 command fails with the configuration exit code; `visa status` reports the
 device offline. A gateway does not open the device for its client, and its
-log says why. A gateway already serving keeps the scenario or the instrument
-it had when the file became unreadable, and a pooled connection to the
-instrument is used until the pool (ADR 0038) drops it. The Management API reads the
+log says why. When a file becomes unreadable under a running gateway, a
+device that answers from a scenario goes on doing so, and any other is not
+connected again until the file is repaired. A connection to the instrument
+that is open or pooled (ADR 0038) is used until it is dropped. The Management API reads the
 simulations when it starts, so it is restarted after a repair.
 
 `mock scenario remove` refuses while a device is bound to the scenario, and

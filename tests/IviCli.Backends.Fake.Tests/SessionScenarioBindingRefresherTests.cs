@@ -251,4 +251,25 @@ public sealed class SessionScenarioBindingRefresherTests
         await refresher.RefreshAsync(Dev(), CancellationToken.None);
         backend.GetActiveScenario(DevName()).ShouldBeNull();
     }
+
+    [Fact]
+    public async Task A_session_that_becomes_unreadable_refuses_a_device_without_a_scenario()
+    {
+        var refusals = new SimulationRefusals();
+        var sessions = new FakeSessionStore();
+        var refresher = new SessionScenarioBindingRefresher(
+            new FakeBackend(),
+            new FakeScenarioStore(),
+            sessions,
+            NullLogger<SessionScenarioBindingRefresher>.Instance,
+            refusals
+        );
+        await refresher.RefreshAsync(Dev(), CancellationToken.None);
+        refusals.For(Dev()).ShouldBeNull();
+
+        sessions.FailNextLoadWith("damaged");
+        await refresher.RefreshAsync(Dev(), CancellationToken.None);
+
+        refusals.For(Dev()).ShouldNotBeNull();
+    }
 }

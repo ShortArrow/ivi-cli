@@ -218,6 +218,8 @@ public sealed class DefaultBackendFactoryTests
     [InlineData("TCPIP0::host::5025::SOCKET")]
     [InlineData("USB0::0x1234::0x5678::SN::INSTR")]
     [InlineData("GPIB0::5::INSTR")]
+    [InlineData("ASRL1::INSTR")]
+    [InlineData("ASRL/dev/ttyUSB0::INSTR")]
     [InlineData("MOCK::INSTR")]
     public void A_device_whose_simulation_cannot_be_read_is_not_routed_to_its_instrument(
         string resource
@@ -258,6 +260,8 @@ public sealed class DefaultBackendFactoryTests
             hislipBackend: new MarkerBackend("hislip"),
             socketBackend: new MarkerBackend("socket"),
             vxi11Backend: new MarkerBackend("vxi11"),
+            serialBackend: new MarkerBackend("serial"),
+            asrlBoardBackend: new MarkerBackend("board"),
             refusals: RefusingEverything()
         );
 
