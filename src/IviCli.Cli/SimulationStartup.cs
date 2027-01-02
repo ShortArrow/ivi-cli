@@ -38,12 +38,14 @@ internal static class SimulationStartup
         var session = (loaded as Result<SessionState, SessionStoreError>.Ok)?.Value;
         if (loaded is Result<SessionState, SessionStoreError>.Error { Err: var unreadable })
         {
+            Log.Logger.Warning(
+                "no device is connected: cannot read the session file {Path}; repair it, make it readable for this account, or delete it, which clears every scenario binding and the current device",
+                SessionFailureMessage.Path
+            );
             refusals.RefuseAllUntilSessionIsRead(
-                Logged(
-                    new SimulationDoubt(
-                        "the session, which says whether it is simulated, cannot be read",
-                        SessionFailureMessage.For(unreadable)
-                    )
+                new SimulationDoubt(
+                    "the session, which says whether it is simulated, cannot be read",
+                    SessionFailureMessage.For(unreadable)
                 )
             );
         }

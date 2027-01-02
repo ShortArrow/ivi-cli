@@ -136,6 +136,23 @@ public sealed class SimulatedDeviceUserActions : IDisposable
         status.Stdout.ShouldContain("device psu1 was not connected: scenario 'demo'");
     }
 
+    /// <summary>
+    /// A gateway's client sees only a closed connection, so the log, whose
+    /// values are cut when long, has to name the file whole.
+    /// </summary>
+    [Fact]
+    public async Task The_log_names_the_session_file_that_cannot_be_read()
+    {
+        await BindPsu1ToDemo();
+        await File.WriteAllTextAsync(
+            _ivicli.SessionFile,
+            "{broken",
+            TestContext.Current.CancellationToken
+        );
+
+        (await Succeed("visa", "list")).Stderr.ShouldContain(_ivicli.SessionFile);
+    }
+
     [Fact]
     [Trait("UserAction", "MK-sdeact-07")]
     public async Task A_binding_to_a_scenario_that_is_gone_can_be_cleared()

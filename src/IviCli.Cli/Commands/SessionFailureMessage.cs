@@ -8,7 +8,11 @@ namespace IviCli.Cli.Commands;
 /// <summary>Says which session file could not be read and how to put it right.</summary>
 public static class SessionFailureMessage
 {
+    /// <summary>The session file this process uses.</summary>
+    public static string Path =>
+        InfrastructureServiceCollectionExtensions.SessionPathBeside(IviPaths.ResolveConfigPath());
+
     /// <summary>Returns the sentences that follow the statement of the failure.</summary>
     public static string For(SessionStoreError error) =>
-        $"{IviErrorMessages.Render(error).TrimEnd('.')}. Repair, or make readable for this account, {InfrastructureServiceCollectionExtensions.SessionPathBeside(IviPaths.ResolveConfigPath())}, or delete it, which clears every scenario binding and the current device";
+        $"{IviErrorMessages.Render(error).TrimEnd('.')}. Repair, or make readable for this account, {Path}, or delete it, which clears every scenario binding and the current device";
 }
