@@ -83,19 +83,54 @@ Override with the `IVICLI_CONFIG` environment variable.
 
 ## Try it now — no hardware
 
-A ready-made mock instrument in one command — no .NET install, no config:
+### 1. Inside the container
+
+Start a container that plays an instrument. `ivicli` is already in it, so Docker is all you need for this step. Its name here is `bench`.
 
 ```sh
-docker run --rm -p 4880:4880 -p 5025:5025 \
-    ghcr.io/shortarrow/ivi-cli-mock:latest
-
-# In another terminal — using ivicli itself, or any SCPI client:
-ivicli visa add mock TCPIP::localhost::hislip0::INSTR
-ivicli visa query mock "*IDN?"
-# → IVICLI-MOCK,gateway,1,0.1.0
+docker run -d --name bench -p 4880:4880 -p 5025:5025 ghcr.io/shortarrow/ivi-cli-mock:latest
 ```
 
-The container serves the same scenario over a HiSLIP gateway on `4880` and a raw SOCKET gateway on `5025` (`*IDN?` / `*RST` / `*OPC?` / `SYST:ERR?` out of the box).
+`docker exec` runs a command inside that container. Choose what the instrument answers, then ask for it. `mock1` is the instrument's name in the container.
+
+```sh
+docker exec bench ivicli mock rule add default --match "MEAS:VOLT?" --respond 3.271
+docker exec bench ivicli visa query mock1 "MEAS:VOLT?"
+```
+
+```text
+3.271
+```
+
+The container also answers `*IDN?`, `*RST`, `*OPC?` and `SYST:ERR?` from the start.
+
+### 2. From your own machine
+
+So far nothing has left the container. To get the answer you chose from your own machine, restart the container. The servers behind its ports read the answers when they start.
+
+```sh
+docker restart bench
+```
+
+Wait until `docker ps` shows `healthy`.
+
+Your own program can now connect to `TCPIP::localhost::hislip0::INSTR` (HiSLIP) or `TCPIP::localhost::5025::SOCKET` (raw socket). With `ivicli` [installed](#install) on your machine, `my-meter` is the name you give the instrument there:
+
+```sh
+ivicli visa add my-meter TCPIP::localhost::hislip0::INSTR
+ivicli visa query my-meter "MEAS:VOLT?"
+```
+
+```text
+3.271
+```
+
+Remove the container when you are done, and the name if you added it.
+
+```sh
+docker rm -f bench
+ivicli visa remove my-meter
+```
 
 ## Mock a VISA instrument
 

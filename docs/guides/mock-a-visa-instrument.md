@@ -91,6 +91,8 @@ Your app connects to `TCPIP::localhost::hislip0::INSTR` (HiSLIP) or
 transport wiring; to model your instrument's actual behaviour, author a
 scenario.
 
+To choose an answer yourself, follow [Try it now](../../README.md#try-it-now--no-hardware).
+
 ---
 
 ## Author a scenario

@@ -93,19 +93,54 @@ ivicli server start hislip-srv
 
 ## すぐ試す — ハードウェア不要
 
-既製のモック計測器を 1 つのコマンドで起動できます。.NET のインストールも設定も不要です。
+### 1. コンテナの中で
+
+計測器の役をするコンテナを起動します。`ivicli` はコンテナに入っているため、この手順で必要なのは Docker だけです。ここではコンテナ名を `bench` とします。
 
 ```sh
-docker run --rm -p 4880:4880 -p 5025:5025 \
-    ghcr.io/shortarrow/ivi-cli-mock:latest
-
-# 別のターミナルで ivicli または任意の SCPI クライアントを使用
-ivicli visa add mock TCPIP::localhost::hislip0::INSTR
-ivicli visa query mock "*IDN?"
-# → IVICLI-MOCK,gateway,1,0.1.0
+docker run -d --name bench -p 4880:4880 -p 5025:5025 ghcr.io/shortarrow/ivi-cli-mock:latest
 ```
 
-コンテナは同じシナリオを HiSLIP ゲートウェイ（`4880`）と raw SOCKET ゲートウェイ（`5025`）の両方で公開します。初期状態で `*IDN?` / `*RST` / `*OPC?` / `SYST:ERR?` に対応しています。
+`docker exec` は、そのコンテナの中でコマンドを実行します。計測器が返す内容を選んでから、問い合わせます。コンテナ内での計測器の名前は `mock1` です。
+
+```sh
+docker exec bench ivicli mock rule add default --match "MEAS:VOLT?" --respond 3.271
+docker exec bench ivicli visa query mock1 "MEAS:VOLT?"
+```
+
+```text
+3.271
+```
+
+コンテナは最初から `*IDN?`、`*RST`、`*OPC?`、`SYST:ERR?` にも応答します。
+
+### 2. 自分のマシンから
+
+ここまでは、すべてコンテナの中で完結しています。選んだ応答を自分のマシンから受け取るには、コンテナを再起動します。ポートの背後にあるサーバーは、起動時に応答を読み込むためです。
+
+```sh
+docker restart bench
+```
+
+`docker ps` に `healthy` と表示されるまで待ちます。
+
+これで自分のプログラムから `TCPIP::localhost::hislip0::INSTR`（HiSLIP）または `TCPIP::localhost::5025::SOCKET`（raw socket）に接続できます。`ivicli` を自分のマシンに[インストール](#インストール)している場合は、次のコマンドで試せます。`my-meter` は、自分のマシンで計測器に付ける名前です。
+
+```sh
+ivicli visa add my-meter TCPIP::localhost::hislip0::INSTR
+ivicli visa query my-meter "MEAS:VOLT?"
+```
+
+```text
+3.271
+```
+
+使い終わったら、コンテナを削除します。`my-meter` を登録した場合は、その登録も削除します。
+
+```sh
+docker rm -f bench
+ivicli visa remove my-meter
+```
 
 ## VISA 計測器をモックする
 
