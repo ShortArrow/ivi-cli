@@ -52,14 +52,6 @@ public sealed class CreateApiTokenCommandHandler
         CancellationToken ct
     )
     {
-        var loaded = await _store.LoadAsync(ct);
-        if (loaded is not Result<ApiTokenDocument, ApiTokenStoreError>.Ok { Value: var document })
-        {
-            return Result.Failure<CreateApiTokenReport, ApiTokenStoreError>(
-                ((Result<ApiTokenDocument, ApiTokenStoreError>.Error)loaded).Err
-            );
-        }
-
         var rawBytes = RandomNumberGenerator.GetBytes(RandomByteLength);
         var token = TokenPrefix + Base64UrlEncode(rawBytes);
         var hashHex = HashHex(token);
@@ -75,8 +67,8 @@ public sealed class CreateApiTokenCommandHandler
             ExpiresAt: command.ExpiresAt
         );
 
-        var save = await _store.SaveAsync(document.Add(stored), ct);
-        if (save is Result<Unit, ApiTokenStoreError>.Error err)
+        var update = await _store.UpdateAsync(document => document.Add(stored), ct);
+        if (update is Result<ApiTokenDocument, ApiTokenStoreError>.Error err)
         {
             return Result.Failure<CreateApiTokenReport, ApiTokenStoreError>(err.Err);
         }
@@ -99,6 +91,11 @@ public sealed class CreateApiTokenCommandHandler
     private static string TrimLabel(string raw)
     {
         var trimmed = (raw ?? string.Empty).Trim();
-        return trimmed.Length > MaxLabelLength ? trimmed[..MaxLabelLength] : trimmed;
+        if (trimmed.Length <= MaxLabelLength)
+        {
+            return trimmed;
+        }
+        var splitsPair = char.IsSurrogatePair(trimmed, MaxLabelLength - 1);
+        return trimmed[..(splitsPair ? MaxLabelLength - 1 : MaxLabelLength)];
     }
 }

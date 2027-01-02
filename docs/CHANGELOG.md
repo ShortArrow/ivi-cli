@@ -6,6 +6,91 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 
 ## [Unreleased]
 
+## [0.6.0] — 2027-01-01
+
+This release closes three weaknesses in the Management API's tokens; read
+the upgrade steps under Security first.
+
+### Security
+
+- **Revoked API tokens remain revoked during concurrent requests.** Earlier
+  versions could let a revoked token work again, lose other tokens, or leave
+  the token file empty or missing. An empty or missing token file makes the
+  next `api start` on loopback accept requests without a token. A revived or
+  lost token does not.
+
+  Upgrade steps are:
+
+  1. Stop every listener of an earlier version. `api stop` stops at most one
+     listener and can say "not running" while another still runs. Check for
+     remaining `ivicli` processes and end their listeners by hand.
+  2. Do not run `api token` commands of an earlier version beside the new
+     one.
+  3. If `api-tokens.toml` is missing and `api-tokens.toml.tmp` exists beside
+     it, rename the `.tmp` file to `api-tokens.toml`. An earlier version
+     killed at the wrong moment leaves the tokens there.
+  4. Run `api token list`.
+  5. Revoke again what should be gone.
+  6. Create the tokens that are missing.
+  7. If `api token list` shows no tokens, create one, unless requests without
+     a token are wanted.
+  8. Run `api start`.
+
+  If `api token list` fails, correct the key or line that the error names and
+  run it again. Only if that is not possible, move `api-tokens.toml` out of
+  the auth directory and create the tokens again.
+
+- A token that an earlier version brought back remains valid after the
+  upgrade. It is an ordinary entry in the token file. Revoke it again
+  with the new version, as described in step 5 above.
+
+- `api token revoke <id>` removes every token with that id. Two tokens can
+  share an id because it uses the first six hex digits of the hash. When
+  tokens share an id, the command prints the label of the first token only.
+
+- **Empty or blank `--scope` or `--expires` values now create no token.**
+  Before, `--scope` without a value made an unrestricted token, and an empty
+  or blank `--expires` made a token that never expired. An unset shell
+  variable often causes an empty value.
+
+  `--scope` now accepts only `read:devices`, `read:servers`,
+  `read:scenarios`, and `write:scpi`. Before, `--scope` accepted any word
+  that followed it. A misspelt option such as `--expire 1d` after `--scope`
+  could become a scope name, and the token never expired. `--expires` values
+  such as `1.5` or `12:30` were read as dates and now fail.
+
+  In `api token list`, check older tokens for `(unrestricted)`, `(never)`,
+  dates you did not mean, and words under SCOPES that are not scope names.
+  The table cuts a long list of scopes; `--json` shows all of it. Replace any
+  unintended tokens.
+
+- **SCPI endpoints with trailing slashes now require the `write:scpi`
+  scope.** Through 0.5.0, any token could write to or query an
+  instrument through `POST /v1/devices/{name}/write/` and
+  `POST /v1/devices/{name}/query/`, regardless of its scopes. The trailing
+  slash skipped the scope check; paths without it returned 403. These paths
+  now require `write:scpi` and return 403 without it.
+
+- **The WebSocket now asks for the `write:scpi` scope.** Through 0.5.0,
+  it asked for `read:devices` instead. A token without that scope got 403;
+  a token with it, or without any scope restriction, got 500, so no message
+  could be sent. A token without `write:scpi` now gets 403, while one with
+  it still gets 500.
+
+### Changed (breaking)
+
+- **An unchanged mock scenario can behave differently.** A rule written
+  `MEAS:VOLT?` now answers `meas:volt?`, and the built-in identity answers
+  `*idn?` and `:*IDN?`; through 0.5.0, these were treated as unknown
+  commands and echoed back. Two rules that differ only in case now match
+  the same request, and the first one answers. A `fail` rule that matches
+  a write or a query sent through HiSLIP now ends the connection after a
+  FatalError. Before, a failed query sent the FatalError and left the
+  connection open, and a failed write told the client nothing. Quoted
+  strings and block data still match only as written, and short and long
+  forms remain different commands. A test that relied on any of these
+  requests going unanswered has to change.
+
 ### Added
 
 - **`mock serve` makes a scenario reachable in one command.**
@@ -64,7 +149,30 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   takes effect on the next connection, where it took effect one connection
   later before.
 
+- **`api start` refuses to start when the token file cannot be read.** It
+  accepts only `[[token]]` tables with the keys `id`, `hash`, `label`,
+  `createdAt`, `lastUsedAt`, `scopes`, and `expiresAt`, in the form that
+  `api token` writes them, as described in ADR 0036, section 2. Any other
+  file, such as one edited by hand with an unknown key, makes `api start`
+  and the `api token` commands exit with code 4. A running listener answers
+  401. Before, such entries were passed over, so a token could be read as
+  absent, unrestricted, or never expiring.
+
+- A lock file named `api-tokens.toml.lock` appears beside the token file and
+  stays there.
+
+- **Last-used time is recorded at most once a minute for each token and
+  listener.**
+
 ### Fixed
+
+- Token labels with U+FFFD or half of a UTF-16 surrogate pair now make
+  `api token create` exit with code 4 and leave the file unchanged. Before,
+  the command reported success and no command could read the file afterwards.
+  Labels cut at 64 characters no longer split a UTF-16 surrogate pair.
+
+- `api token create`, `list`, and `revoke` now print the reason when the
+  token file cannot be read or written.
 
 - **Human `visa scan` output now escapes and clips the scanned device's
   `*IDN?` identity.** The `*IDN?` reply, shown with `visa scan --verbose`,
@@ -132,13 +240,6 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   session. A record longer than the 16 MiB the gateway advertises as
   `maxRecvSize`, plus 4 KiB for headers, now ends that connection only.
 
-- **The Management API's WebSocket needs the `write:scpi` scope.** A token
-  holding only `read:devices` could open `/v1/devices/{name}/visa` and send
-  SCPI writes and queries through it. The WebSocket now needs `write:scpi`,
-  as `POST …/query` and `POST …/write` do, and a token without it gets 403.
-  A trailing slash (`…/query/`, `…/write/`, `…/visa/`) no longer skips the
-  scope check: routing sent those paths to the same endpoints.
-
 - **The Management API's WebSocket reads a fragmented message as one.**
   A message split across frames got the "fragmented frames are not
   supported" error, and then each of its remaining frames was read as a
@@ -174,10 +275,6 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   device until it restarts, so its clients can reach the device's real
   resource once the idle connection to the mock is dropped.
 
-- **A mock answers `:*IDN?` from the scenario's `idn`.** A rule ignored the
-  leading colon, but the `idn` fallback did not, so `:*IDN?` was echoed
-  back, or failed under `unmatched = "fail"`.
-
 - **`visa script`, `visa lint` and `mock scenario record` say which
   script line they could not read and why.** A parse
   failure printed the error's template, `script line {Line}: {Reason}`,
@@ -197,13 +294,6 @@ All notable changes to ivi-cli are documented here. Format roughly follows
   initialize again after it. The HiSLIP and VXI-11 gateways also
   log why a write or query failed, which only the SOCKET and USB/IP
   gateways did.
-
-- **The mock answers a request whatever its case.** A rule written
-  `MEAS:VOLT?` now answers `meas:volt?`, as an instrument does, and the
-  built-in `*IDN?` answer responds to `*idn?`; both used to be treated as
-  unknown commands and echoed back. Quoted strings and block data still
-  match only as written, and short and long forms remain different
-  commands.
 
 - **The Windows binaries no longer write a file to `%TEMP%` each time
   they start.** Every start, `--version` included, extracted

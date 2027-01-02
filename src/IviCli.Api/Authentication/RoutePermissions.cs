@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace IviCli.Api.Authentication;
 
 /// <summary>
@@ -19,6 +21,15 @@ public static class RoutePermissions
 
     /// <summary>Issuing SCPI write / query / WebSocket against a device.</summary>
     public const string WriteScpi = "write:scpi";
+
+    /// <summary>Every scope a token can be given.</summary>
+    public static readonly ImmutableArray<string> Scopes =
+    [
+        ReadDevices,
+        ReadServers,
+        ReadScenarios,
+        WriteScpi,
+    ];
 
     /// <summary>
     /// Returns the scope required for <paramref name="method"/>
