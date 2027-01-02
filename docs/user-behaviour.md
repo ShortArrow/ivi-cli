@@ -120,7 +120,7 @@ Skipped: repeating `visa list` cannot change the outcome.
 | VD-scan-07 | found resources, some adds fail (e.g. config not writable) | `visa scan --add` | non-zero exit, failures reported *(docs silent on failure reporting and exit code)* | — | yes | UNTRUE |
 | VD-scan-08 | found resources | `visa scan --json --add` | stdout stays parseable JSON | — | yes | |
 | VD-scan-09 | any | `--port 5025 --port 1394` | TCP sweep on those ports | — | no | |
-| VD-scan-10 | any | `--subnet 192.168.3.0/24` / malformed `--subnet foo` | sweeps that CIDR / usage error *(docs silent on malformed CIDR validation)* | — | yes | |
+| VD-scan-10 | any | `--subnet 192.0.2.0/24` / malformed `--subnet foo` | sweeps that CIDR / usage error *(docs silent on malformed CIDR validation)* | — | yes | |
 | VD-scan-11 | any | `--host 10.0.0.5` | only that host probed | — | yes | |
 | VD-scan-12 | SOCKET instrument | `visa scan --verbose` | IDN shown per endpoint | ScanDevicesQueryHandlerTests.Handle_VerboseAttachesIdnFromSocketProbe | no | |
 | VD-scan-13 | serial ports present | `visa scan` | serial ports listed with `asrl add` hint | VisaScanCommandTests.RenderHuman_shows_a_serial_port_with_its_registration_line | no | |
@@ -691,14 +691,14 @@ Skipped: there are no flags; the output has one form.
 | AP-create-01 | first run, no token file | `api token create` | token printed once, file created with hash only | ApiTokenHandlersTests.Create_mints_token_with_ivicli_pat_prefix_and_persists_hash; TomlApiTokenStoreTests.UpdateAsync_creates_parent_directory_if_missing | no | |
 | AP-create-02 | tokens exist | `create` again | new token added, existing kept *(docs silent on whether existing tokens are kept)* | — | no | DATA |
 | AP-create-03 | any | `--label` > 64 chars | refused or visibly truncated *(docs silent on whether it refuses or truncates)* | ApiTokenHandlersTests.Create_truncates_label_to_64_chars | no | |
-| AP-create-04 | any | `--scope read:devices --scope write:scpi` | token restricted to those scopes, listed in output | ApiTokenCreateRestrictionTests.Every_named_scope_is_stored | no | |
+| AP-create-04 | any | `--scope read:devices --scope write:scpi` | token restricted to those scopes, listed in output | ApiTokenCreateRestrictionTests.Every_named_scope_is_stored (stored only; not the output) | no | |
 | AP-create-05 | any | `--scope write:scip` (typo / unknown) | error listing the allowed scopes, nothing stored, exit 2 | ApiTokenCreateRestrictionTests.A_word_that_is_no_scope_creates_no_token | no | UNTRUE |
 | AP-create-06 | any | `--expires 30d` / `12h` / `5m` | expiry printed and stored | ApiTokenCommandParseExpiresTests.Duration_shortcuts_add_to_now | no | |
 | AP-create-07 | any | `--expires bogus` / `0d` | usage error, nothing stored *(docs silent on whether nothing is stored)* | ApiTokenCommandParseExpiresTests.Malformed_input_returns_null | no | |
 | AP-create-08 | any | `--expires 2020-01-01T00:00:00Z` (past) | error: already expired *(docs silent on the already-expired error behavior)* | — | yes | UNTRUE |
 | AP-create-09 | damaged token file | `create` | error, damaged file left untouched *(docs silent)* | ApiTokenStoreFailureOutputTests.Tokens_that_cannot_be_read_are_reported_with_the_reason (not that the file is untouched) | no | DATA |
 | AP-create-10 | token dir not writable | `create` | error, no token printed *(docs silent on whether the token is printed)* | ApiTokenHandlersTests.Create_surfaces_store_save_failure | no | |
-| AP-create-11 | server running and serving authenticated requests | `create` | new token persists and works *(docs silent)* | TokenRevocationTests.A_token_created_while_another_ones_request_is_served_is_kept | no | DATA |
+| AP-create-11 | server running and serving authenticated requests | `create` | new token persists and works *(docs silent)* | TokenRevocationTests.A_token_created_while_another_ones_request_is_served_is_kept (kept only; not used) | no | DATA |
 | AP-create-12 | any | `--scope`, `--scope ""` or `--scope=` | error, nothing stored, exit 2 *(docs silent on the exit code)* | ApiTokenCreateRestrictionTests.An_empty_restriction_creates_no_token (not `--scope=`) | no | UNTRUE |
 | AP-create-13 | any | `--expires ""` | error, nothing stored, exit 2 | ApiTokenCreateRestrictionTests.An_empty_restriction_creates_no_token | no | UNTRUE |
 | AP-create-14 | any | `--expires` or `--expires=` with no value | usage error, nothing stored, exit 2 | — | yes | |
@@ -733,5 +733,5 @@ Skipped: there are no flags; the output has one form.
 | AP-http-05 | legacy unrestricted token | any HTTP route | allowed | ScopeExpiryTests.Legacy_unrestricted_token_passes_every_scope_gate | no | |
 | AP-http-06 | any | GET /healthz without token | 200 | ApiTokenAuthenticationTests.Healthz_is_accessible_without_token_even_when_anonymous_disabled | no | |
 | AP-http-07 | tokens exist | WebSocket with `ivi-cli-pat.<token>` sub-protocol | accepted | — | yes | |
-| AP-http-08 | the token file is damaged while the listener runs | a request is made | 401 `token_store_unavailable` | TokenRevocationTests.No_request_is_served_while_the_tokens_cannot_be_read | no | |
+| AP-http-08 | the token file is damaged while the listener runs | a request is made | 401 `token_store_unavailable` | TokenRevocationTests.No_request_is_served_while_the_tokens_cannot_be_read (status only) | no | |
 | AP-http-09 | TLS on | plain http:// request to the HTTPS port | refused *(docs silent on the refusal behavior)* | — | no | |
