@@ -656,7 +656,7 @@ Skipped: extra arguments/flags (the parser rejects them); JSON output (there is 
 | AP-start-07 | no tokens | `--bind` non-loopback `--allow-anonymous` | listener starts, anonymous allowed | — | no | |
 | AP-start-08 | port already used by another program | `api start` | error naming the port, non-zero exit *(docs silent on the port-naming error message)* | — | no | |
 | AP-start-09 | one `api start` already running | second `api start` (same port) | second fails; first keeps running and `api stop` still stops it *(docs silent)* | ApiStartRecordTests.A_start_whose_port_is_taken_leaves_the_running_listeners_record (the record only; not a stop afterwards) | no | UNTRUE |
-| AP-start-10 | running | Ctrl+C | listener stops, exit 0, PID record removed *(docs silent on exit code)* | — | no | |
+| AP-start-10 | running | Ctrl+C | listener stops, exit 0, PID record removed *(docs silent on exit code)* | ApiStartRecordTests.A_listener_that_ends_removes_its_own_record (ended by cancellation, not by Ctrl+C) | no | |
 | AP-start-11 | any | `--tls` alone (no cert, no self-signed) | error: needs cert or self-signed *(docs silent on the error wording)* | TlsConfigTests.From_enabled_with_neither_cert_nor_selfSigned_fails | no | |
 | AP-start-12 | any | `--tls --tls-self-signed` | HTTPS on `8443`, warning `dev only` | TlsCertificateLoaderTests.Load_self_signed_returns_a_valid_24h_cert (loader only) | no | |
 | AP-start-13 | any configuration | `api start --tls --tls-cert x.pem --tls-self-signed` | error: choose one *(docs silent on the error message)* | TlsConfigTests.From_enabled_with_both_cert_and_selfSigned_fails | no | |

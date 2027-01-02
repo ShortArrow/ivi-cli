@@ -88,12 +88,18 @@ CLI verbs (`src/IviCli.Cli/Commands/ApiCommand.cs`):
   last.
   The cancellation token (Ctrl+C) stops the host.
 - `ivicli api stop` reads the reserved PID and looks for the process that
-  wrote the record. A process that started more than a minute after the
-  record was written is another program. The command leaves it alone,
-  removes the stale record, and says the server was not running.
-  Otherwise, it sends a graceful exit with a five second grace window.
-  On Windows it uses `CloseMainWindow`. On POSIX it uses a non-tree
-  `Kill`, then force-kills if needed.
+  wrote the record. The record holds the start of that process: on Linux
+  in clock ticks since a boot, because a start time there moves when the
+  clock is set, and elsewhere as a time. A process with another start is
+  another program. The command leaves it alone, removes the stale record,
+  and says the server was not running. A process that this user may not
+  read counts as another program unless it has the name of `ivicli`; then
+  the command keeps the record and fails. A record without a start, as
+  0.6.0 wrote it, is compared by time: a process that started more than a
+  minute after it is another program.
+  On Windows the command asks for a graceful exit with `CloseMainWindow`
+  and force-kills after five seconds. On POSIX it kills the process
+  immediately.
 
 Default bind = `127.0.0.1`. Non-loopback bind logs a Warning that
 authentication is not implemented in v1 (see §5).

@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.ComponentModel;
 using System.Diagnostics;
 using IviCli.Application.Servers;
 using IviCli.Domain;
@@ -163,8 +164,15 @@ public static class ServerLifecycleCommand
                 }
 
                 var entry = ok.Value;
-                var killed = TryKillProcess(entry);
-                if (!killed)
+                var outcome = EndProcess(entry);
+                if (outcome is InaccessibleProcess)
+                {
+                    Console.Error.WriteLine(
+                        $"error: this user may not stop process {entry.ProcessId}, which may be server '{entry.Name.Value}'; its PID file is kept."
+                    );
+                    return ExitCodeMapper.DeviceError;
+                }
+                if (outcome is EndedProcess)
                 {
                     // Process already gone; remove the stale PID file anyway.
                     _ = await handler.ClearEntryAsync(entry.Name, ct);
@@ -181,24 +189,30 @@ public static class ServerLifecycleCommand
         return cmd;
     }
 
-    private static bool TryKillProcess(ServerProcessEntry entry)
+    /// <summary>Ends the process that wrote <paramref name="entry"/>, and says what it found.</summary>
+    private static RecordedProcessLookup EndProcess(ServerProcessEntry entry)
     {
-        using var proc = RecordedProcess.Find(entry);
-        if (proc is null)
+        var lookup = RecordedProcess.Find(entry);
+        if (lookup is not RunningProcess { Process: var proc })
         {
-            return false;
+            return lookup;
         }
+        using var _ = proc;
         try
         {
             proc.Kill(entireProcessTree: false);
             // Wait a brief moment for the OS to reap the process so a
             // subsequent `server status` does not still report running.
             proc.WaitForExit(milliseconds: 5_000);
-            return true;
+            return lookup;
         }
         catch (InvalidOperationException)
         {
-            return false;
+            return new EndedProcess();
+        }
+        catch (Win32Exception)
+        {
+            return new InaccessibleProcess();
         }
     }
 
@@ -279,7 +293,13 @@ public static class ServerLifecycleCommand
         {
             return "[stopped]";
         }
-        using var proc = RecordedProcess.Find(entry);
-        return proc is null ? $"[stale pid {entry.ProcessId}]" : $"[running pid {entry.ProcessId}]";
+        var lookup = RecordedProcess.Find(entry);
+        (lookup as RunningProcess)?.Process.Dispose();
+        return lookup switch
+        {
+            RunningProcess => $"[running pid {entry.ProcessId}]",
+            InaccessibleProcess => $"[pid {entry.ProcessId}, not readable by this user]",
+            _ => $"[stale pid {entry.ProcessId}]",
+        };
     }
 }

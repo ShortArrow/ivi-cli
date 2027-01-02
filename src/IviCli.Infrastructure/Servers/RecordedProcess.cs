@@ -4,26 +4,44 @@ using IviCli.Application.Servers;
 
 namespace IviCli.Infrastructure.Servers;
 
+/// <summary>What became of the process that wrote a record.</summary>
+public abstract record RecordedProcessLookup;
+
+/// <summary>It has ended. Its id may belong to another program now.</summary>
+public sealed record EndedProcess : RecordedProcessLookup;
+
+/// <summary>It is running; the caller disposes <paramref name="Process"/>.</summary>
+public sealed record RunningProcess(Process Process) : RecordedProcessLookup;
+
+/// <summary>
+/// A process with its id and the name of this program is running, but this
+/// user may not look at it, so nobody can tell whether it wrote the record.
+/// </summary>
+public sealed record InaccessibleProcess : RecordedProcessLookup;
+
 /// <summary>
 /// Finds the process that wrote a <see cref="ServerProcessEntry"/>. The
 /// system gives the id of an ended process to later programs, so the id alone
-/// does not identify it: a process that started after the record was written
-/// is another program.
+/// does not identify it.
 /// </summary>
 public static class RecordedProcess
 {
     /// <summary>
-    /// How far a start time may lie after the record and still belong to its
-    /// writer. Linux derives a start time from the time since boot, so
-    /// setting the clock moves it.
+    /// How far a start time may lie after a record that holds no
+    /// <see cref="ServerProcessEntry.ProcessStart"/> and still belong to its
+    /// writer. Linux derives a start time from the current clock, so setting
+    /// the clock moves it.
     /// </summary>
     public static readonly TimeSpan ClockTolerance = TimeSpan.FromMinutes(1);
 
     /// <summary>
-    /// The running process that wrote <paramref name="entry"/>, for the
-    /// caller to dispose, or <see langword="null"/> when it has ended.
+    /// Looks up the process that wrote <paramref name="entry"/>.
+    /// <paramref name="readStart"/> replaces <see cref="ProcessStart.Read"/>.
     /// </summary>
-    public static Process? Find(ServerProcessEntry entry)
+    public static RecordedProcessLookup Find(
+        ServerProcessEntry entry,
+        Func<Process, string>? readStart = null
+    )
     {
         Process process;
         try
@@ -32,28 +50,50 @@ public static class RecordedProcess
         }
         catch (ArgumentException)
         {
-            return null;
+            return new EndedProcess();
         }
-        if (WroteTheRecord(process, entry))
-        {
-            return process;
-        }
-        process.Dispose();
-        return null;
-    }
-
-    private static bool WroteTheRecord(Process process, ServerProcessEntry entry)
-    {
         try
         {
-            return !process.HasExited
-                && process.StartTime.ToUniversalTime()
-                    <= entry.StartedAt.UtcDateTime + ClockTolerance;
+            if (!process.HasExited && Wrote(process, entry, readStart ?? ProcessStart.Read))
+            {
+                return new RunningProcess(process);
+            }
         }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        catch (InvalidOperationException)
         {
-            // It ended meanwhile, or it belongs to a user whose processes
-            // this one may not look at.
+            // It ended meanwhile.
+        }
+        catch (Win32Exception) when (HasTheNameOfThisProgram(process))
+        {
+            process.Dispose();
+            return new InaccessibleProcess();
+        }
+        catch (Win32Exception)
+        {
+            // Another program, such as a service of the system.
+        }
+        process.Dispose();
+        return new EndedProcess();
+    }
+
+    private static bool Wrote(
+        Process process,
+        ServerProcessEntry entry,
+        Func<Process, string> readStart
+    ) =>
+        entry.ProcessStart is { } recorded
+            ? readStart(process) == recorded
+            : process.StartTime.ToUniversalTime() <= entry.StartedAt.UtcDateTime + ClockTolerance;
+
+    private static bool HasTheNameOfThisProgram(Process process)
+    {
+        using var self = Process.GetCurrentProcess();
+        try
+        {
+            return process.ProcessName == self.ProcessName;
+        }
+        catch (InvalidOperationException)
+        {
             return false;
         }
     }

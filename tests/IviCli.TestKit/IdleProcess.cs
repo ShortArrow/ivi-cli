@@ -4,7 +4,7 @@ namespace IviCli.TestKit;
 
 /// <summary>
 /// A real process that does nothing for a minute, for tests of code that
-/// looks up or ends a process. Disposing ends it.
+/// looks up or ends a process. Disposing ends it and waits for the end.
 /// </summary>
 public sealed class IdleProcess : IDisposable
 {
@@ -37,6 +37,7 @@ public sealed class IdleProcess : IDisposable
         if (!_process.HasExited)
         {
             _process.Kill();
+            _process.WaitForExit();
         }
         _process.Dispose();
     }

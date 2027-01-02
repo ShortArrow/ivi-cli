@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Net;
 using System.Runtime.InteropServices;
@@ -217,7 +218,7 @@ public static class ApiCommand
 
                 try
                 {
-                    var app = IviCliApiBuilder.Build(
+                    await using var app = IviCliApiBuilder.Build(
                         services,
                         bindAddr,
                         port,
@@ -338,7 +339,12 @@ public static class ApiCommand
                     Console.Error.WriteLine("error: Management API is not running.");
                     return ExitCodeMapper.DeviceError;
                 }
-                using var process = RecordedProcess.Find(entry);
+                var lookup = RecordedProcess.Find(entry);
+                if (lookup is InaccessibleProcess)
+                {
+                    return ReportInaccessible(entry);
+                }
+                using var process = (lookup as RunningProcess)?.Process;
                 if (process is null)
                 {
                     _ = await registry.DeleteAsync(ServerName.ManagementApi, ct);
@@ -347,10 +353,17 @@ public static class ApiCommand
                     );
                     return ExitCodeMapper.Success;
                 }
-                SignalGracefulExit(process);
-                if (!process.WaitForExit(5000))
+                try
                 {
-                    process.Kill(entireProcessTree: true);
+                    SignalGracefulExit(process);
+                    if (!process.WaitForExit(5000))
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                }
+                catch (Win32Exception)
+                {
+                    return ReportInaccessible(entry);
                 }
                 _ = await registry.DeleteAsync(ServerName.ManagementApi, ct);
                 Console.WriteLine("Management API stopped.");
@@ -358,6 +371,14 @@ public static class ApiCommand
             }
         );
         return cmd;
+    }
+
+    private static int ReportInaccessible(ServerProcessEntry entry)
+    {
+        Console.Error.WriteLine(
+            $"error: this user may not stop process {entry.ProcessId}, which may be the Management API; its PID file is kept."
+        );
+        return ExitCodeMapper.DeviceError;
     }
 
     private static void SignalGracefulExit(Process process)

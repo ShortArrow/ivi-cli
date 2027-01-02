@@ -11,11 +11,14 @@ All notable changes to ivi-cli are documented here. Format roughly follows
 - **`api stop` and `server stop` no longer end another program.** If a
   listener is killed or crashes, its record remains, and the system can
   give its process ID to a later program. The commands used to end that
-  program. They now compare the process start time with the record write
-  time. A process that started more than a minute after the record was
-  written is another program. The command leaves it alone, removes the
-  stale record, and says the server was not running. `server status`,
-  `mock serve`, and `mock unserve` use the same check.
+  program. The record now also holds the start of the process that wrote
+  it. A process with another start is another program. The command leaves
+  it alone, removes the stale record, and says the server was not running.
+  If a process with the name of `ivicli` has the ID but your user may not
+  look at it or stop it, the command says so, keeps the record, and exits
+  with 5. `server status`, `mock serve`, and `mock unserve` use the same
+  check. In a record written by 0.6.0 or earlier, a process that started
+  more than a minute after the record was written is another program.
 
 - **A second `api start` no longer breaks `api stop` for the first.** When
   its port was taken, it had already replaced the record of the running
