@@ -104,8 +104,14 @@ IVICLI_MOCK_ONLY=1 ivicli visa query '*IDN?'
 | `activate` の代わりに使った `IVICLI_SCENARIO` に、適用先となる登録済みの機器がない | 警告を出して実機に接続します | `IVICLI_SCENARIO_FOR` に `psu1` を設定します |
 | `session.json` が削除された | 警告なしで実機に接続します | 最初からやり直します |
 
-最初からやり直すには、動作中のサーバーと管理 API をすべて停止し、`session.json` を削除してから、`activate` と `visa use` をもう一度実行します。
-ファイルを削除すると、`activate` を実行するまで、すべての機器が本物になります。停止していないサーバーでも同じです。
+最初からやり直す手順は次のとおりです。
+
+1. 動作中のサーバー、管理 API、`visa monitor` などの実行中のコマンドをすべて停止します。停止しないと、実機を使い続けることがあります。
+2. `session.simulated.txt` があれば、書かれている機器の名前を控えます。最初の `activate` で、ほかの機器の名前は消えます。
+3. `session.json` を削除します。削除すると、すべての機器が本物になります。
+4. 模擬にする機器ごとに、`--for` を付けて `activate` を実行します。実行しなかった機器は、警告なしに本物のままになります。
+5. `ivicli mock scenario list-active` で結果を確かめます。
+6. `visa use` を実行し、サーバーを起動し直します。
 
 `session.json` には指定が記録されます。
 `session.simulated.txt` には模擬の機器の名前が記録されます。

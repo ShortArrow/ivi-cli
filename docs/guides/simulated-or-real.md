@@ -106,9 +106,17 @@ reaches its instrument.**
 | `IVICLI_SCENARIO`, used in place of `activate`, has no registered device to apply to | Connects to its instrument, with a warning | Set `IVICLI_SCENARIO_FOR` to `psu1` |
 | `session.json` is deleted | Connects to its instrument, without a warning | Start over |
 
-To start over, stop every running server and Management API, delete
-`session.json`, and run `activate` and `visa use` again. Deleting the file
-makes every device real until then, also for a server that is still running.
+To start over:
+
+1. Stop every running server, Management API and command such as
+   `visa monitor`. One left running can keep using an instrument.
+2. Note the names in `session.simulated.txt`, if it is there. The first
+   `activate` removes the others from it.
+3. Delete `session.json`. Every device is now real.
+4. Run `activate` with `--for` once for each device to simulate. A device you
+   leave out stays real, without a warning.
+5. Check the result with `ivicli mock scenario list-active`.
+6. Run `visa use`, and start the servers again.
 
 `session.json` records assignments. `session.simulated.txt` lists the names of
 simulated devices.
